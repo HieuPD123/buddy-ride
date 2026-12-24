@@ -6,7 +6,8 @@ Sáu bạn thú pixel ngồi xe mui trần, nằm ở khay hệ thống Windows 
 
 - **Tự xuất hiện khi có nhạc.** Mở nhạc trên trình duyệt là xe lái vào góc màn hình, tắt nhạc thì xe chạy đi.
 - **Theo beat thật.** App nghe tiếng máy phát ra để bắt nhịp, giọng hát và độ sung của bài.
-- **11 phong cách.** Pop, Rock, EDM, Hip-hop, Lo-fi, Ballad, Jazz/R&B, Cổ điển, Latin, Bolero/Dân ca và Giáng sinh, mỗi kiểu có xe, đồ mặc và điệu nhảy riêng.
+- **Biết khóc.** Gặp bài buồn, cả nhóm đổi sang xe đen, trời đổ mưa, rưng rưng ở đoạn êm và há miệng khóc ở đoạn cao trào.
+- **12 phong cách.** Pop, Rock, EDM, Hip-hop, Lo-fi, Nhạc buồn, Ballad, Jazz/R&B, Cổ điển, Latin, Bolero/Dân ca và Giáng sinh, mỗi kiểu có xe, đồ mặc và điệu nhảy riêng.
 - **Không cản việc.** Bấm chuột quanh xe vẫn trúng cửa sổ bên dưới. Kéo xe để đổi chỗ, bấm vào một bạn để bạn ấy thả tim.
 
 Chuột phải vào icon ở khay để đổi phong cách, kích cỡ, cho xe chạy dọc màn hình hoặc đánh dấu bài buồn.
@@ -29,7 +30,7 @@ npm run build
 ## Quyền riêng tư
 
 - Âm thanh chỉ được phân tích trong bộ nhớ, không ghi lại và không gửi đi. App không quay màn hình.
-- Tên bài và ca sĩ được gửi tới iTunes Search API của Apple để tra thể loại. Tắt trong menu: **Tra thể loại trên mạng (iTunes)**.
+- Tên bài và ca sĩ được gửi tới iTunes Search API của Apple để tra thể loại, và tới LRCLIB để tìm lời bài hát. Lời chỉ dùng để chấm điểm buồn vui rồi bỏ đi, không lưu lại. Tắt trong menu: **Tra thể loại và lời bài hát trên mạng**.
 
 ## Cấu trúc
 
@@ -38,6 +39,7 @@ npm run build
 | `src/main.js` | Khay hệ thống, cửa sổ, cài đặt |
 | `src/media.ps1` | Đọc bài đang phát từ Windows |
 | `src/genre.js` | Đoán thể loại từ tên bài và iTunes |
+| `src/lyrics.js` | Chấm điểm buồn vui từ lời bài hát (LRCLIB) |
 | `src/analyzer.js` | Bắt beat, BPM, giọng hát, độ sung |
 | `src/overlay.js` | Nối âm thanh, chuột và hình vẽ |
 | `src/band.js` | Điệu nhảy, biểu cảm, hiệu ứng |

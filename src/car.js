@@ -17,6 +17,7 @@
     viet: { a: '#3f9d72', b: '#2c7a56', t: '#ffd23f', rim: '#ffe9ad' },
     xmas: { a: '#d62f36', b: '#a81f28', t: '#ffffff', rim: '#ffffff' },
   };
+  PAINT.sad = { a: '#3a3843', b: '#24222b', t: '#7f8aa8', rim: '#aeb7cc' };
   const heart = (c, k, x, y) => { px(c, k, x, y, 2, 2); px(c, k, x + 3, y, 2, 2); px(c, k, x, y + 1, 5, 2); px(c, k, x + 1, y + 3, 3); px(c, k, x + 2, y + 4); };
   const flower = (c, k, m, x, y) => { px(c, k, x + 1, y, 2, 6); px(c, k, x - 1, y + 2, 6, 2); px(c, m, x + 1, y + 2, 2, 2); };
   const star = (c, k, x, y) => { px(c, k, x + 2, y, 1, 5); px(c, k, x, y + 2, 5); px(c, k, x + 1, y + 1, 3, 3); };
@@ -36,6 +37,14 @@
     xmas: (c, s) => { px(c, '#6b4226', 16, 46, 3, 5); for (let l = 0; l < 3; l++) for (let i = 0; i < 7; i++) { const w = R(i * 0.7 + l); px(c, l % 2 ? '#1f7a4d' : '#26935c', 17 - w, 24 + l * 6 + i, w * 2 + 1); } star(c, '#ffe14d', 15, 20); for (let i = 0; i < 6; i++) px(c, (Math.floor(s.beat) + i) % 2 ? ['#ff5d5d', '#7bdff2', '#ffe14d'][i % 3] : '#ffffff', [16, 19, 14, 20, 13, 18][i], 28 + i * 3); },
     pop: (c, s) => { px(c, '#7bdff2', 10, 42, 9, 8); px(c, '#ffffff', 14, 42, 2, 8); px(c, '#ffe14d', 18, 45, 7, 5); px(c, '#ff5d8f', 21, 45, 1, 5); const b = R(Math.sin(s.beat * 1.57)); line(c, '#ffffff', 14, 42, 13 + b, 33); disc(c, '#ff5d8f', 13 + b, 28, 4, 5); px(c, '#ffd0de', 11 + b, 25, 1, 2); },
   };
+  const broken = (c, k, x, y, gap) => {
+    rows(c, ['.kkk', 'kkkk', 'kkk.', '.kkk', '..k.', '...k'], { k }, x - gap, y); rows(c, ['.kkk.', 'kkkkk', '.kkkk', 'kkkk.', '.kk..'], { k }, x + 5 + gap, y);
+  };
+  BOOT.sad = (c, s) => {                                      // a wilted rose in a bucket
+    px(c, '#6b7391', 12, 42, 10, 8); px(c, '#8f98b8', 11, 41, 12, 2);
+    line(c, '#4a6b52', 16, 41, 15, 32); line(c, '#4a6b52', 15, 32, 10, 29); px(c, '#4a6b52', 17, 36, 3, 2);
+    disc(c, '#8a2c45', 9, 31, 2); px(c, '#b04a64', 8, 30, 2); if ((s.t % 3) < 1.2) px(c, '#8a2c45', 8, 34 + Math.floor((s.t % 3) * 6), 2);
+  };
   // paintwork on the side of the car
   const SIDE = {
     pop: (c) => { heart(c, '#ffffff', 56, 58); star(c, '#ffe14d', 80, 58); heart(c, '#ffd0de', 90, 61); },
@@ -50,6 +59,19 @@
     viet: (c) => { for (const x of [58, 74, 90]) { px(c, '#ff9ecb', x, 60, 2, 4); px(c, '#ff9ecb', x + 5, 60, 2, 4); px(c, '#ffc2d9', x + 2, 58, 3, 6); px(c, '#ffffff', x + 3, 59, 1, 3); } },
     xmas: (c, s) => { for (let x = 28; x < 112; x += 6) { const y = 53 + (x % 12 ? 2 : 0); px(c, '#1f7a4d', x, y - 1, 6); px(c, (x / 6 + Math.floor(s.beat)) % 2 ? ['#ffe14d', '#7bdff2', '#5cd6a0'][(x / 6) % 3 | 0] : '#ffffff', x + 2, y, 2, 2); } disc(c, '#1f7a4d', 73, 63, 4); disc(c, '#a81f28', 73, 63, 2); px(c, '#ffe14d', 72, 66, 3, 2); },
   };
+
+  SIDE.sad = (c, s) => { broken(c, '#c9d2ea', 70, 57, s.cry > 0.5 ? 1 : 0); for (let i = 0; i < 7; i++) { const x = 20 + i * 17, y = 53 + ((i * 5 + s.t * 5) % 14); px(c, '#6f86b8', x, y, 1, 2); } };
+  // sad songs carry their own weather: a small rain cloud above the car. s.cry 0..1 sets how hard it pours
+  function rain(c, s) {
+    const n = Math.round((16 + 44 * s.cry) * s.on);
+    for (let i = 0; i < n; i++) { const v = 85 + (i % 4) * 14, y = 9 + (i * 37 + s.t * v) % 70, x = 12 + (i * 53) % 124 - (y - 9) * 0.12; px(c, i % 3 ? '#8fb8ea' : '#cfe6ff', x, y, 1, 3); if (y > 74) { px(c, '#cfe6ff', x - 1, 78); px(c, '#cfe6ff', x + 2, 77); } }
+  }
+  function cloud(c, s) {
+    const flash = s.cry > 0.75 && s.kick > 0.75, sway = Math.round(Math.sin(s.t * 0.8) * 2);
+    const lo = flash ? '#c9d6f5' : '#5a6180', hi = flash ? '#ffffff' : '#7a82a3';
+    for (const [x, y, r] of [[34, 7, 5], [48, 5, 6], [64, 5, 7], [82, 5, 7], [98, 5, 6], [112, 7, 5]]) disc(c, lo, x + sway, y, r + 3, Math.min(r, 5));
+    for (const [x, y, r] of [[47, 3, 4], [63, 2, 5], [81, 3, 5], [97, 3, 4]]) disc(c, hi, x + sway, y, r + 2, 2);
+  }
 
   function back(c, mood) {                                    // interior seen behind the passengers
     const p = PAINT[mood];
@@ -91,5 +113,5 @@
     px(c, INK, 3, ROAD, W - 6, 4); px(c, '#5a5470', 4, ROAD, W - 8, 1);
     for (let i = -1; i < 11; i++) { const x = ((i * 16 - dist) % 176 + 176) % 176 - 16, a = Math.max(6, x), b = Math.min(W - 6, x + 8); if (b > a) px(c, '#ffe9ad', a, ROAD + 2, b - a); }
   }
-  root.Car = { W, H, ROAD, SILL, back, boot, front, glass, lights, wheels, road };
+  root.Car = { W, H, ROAD, SILL, rain, cloud, back, boot, front, glass, lights, wheels, road };
 })(window);

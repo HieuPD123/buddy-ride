@@ -36,7 +36,55 @@
   };
   const BODY = ['..aaaaa', '.aaaaee', '.aaaeee', 'aaaaeee', 'aaaaeee', 'daaaaee', 'ddaaaaa', '.dddddd'];
 
+  // floppy ears for sad songs: the upright ones go, a pair hangs down beside the cheeks
+  SPECIES.bunny.sadHead = SPECIES.bunny.head.map((r, i) => (i < 8 ? '...........' : r));
+  function sadEars(c, y0) {
+    for (const s of [-1, 1]) for (let i = 0; i < 18; i++) {
+      const w = i < 1 || i > 15 ? 3 : 5, x = s < 0 ? -9 - Math.min(6, i * 2) : 5 + Math.min(6, i * 2);
+      px(c, '#fff6f2', x + (5 - w) / 2, y0 + 8 + i, w); if (i > 4 && i < 15) px(c, '#ffb3c4', x + 1, y0 + 8 + i, 2);
+    }
+  }
+
+  // f.cry: 0 dry, up to 0.5 welling up, above that streams of tears; f.t: time in seconds
+  function tears(c, sp, key, f, y0) {
+    const ey = y0 + sp.eye, ex = sp.ex || 5, end = y0 + sp.head.length;
+    for (const s of [-1, 1]) {
+      const x = s < 0 ? -ex - 2 : ex;
+      if (f.cry > 0.5) {                                     // running down the whole face, over the chin
+        for (let y = ey + 3; y < end + 1; y++) {
+          const wave = (y - Math.floor(f.t * 22)) & 3, out = y > ey + 6 ? s : 0;
+          px(c, '#3d9df2', x + out - (s < 0 ? 1 : 0), y, 3); px(c, wave === 0 ? '#ffffff' : wave === 1 ? '#a9dcff' : '#6cc0ff', x + out, y, 2);
+        }
+      } else {                                               // a drop trembles on the lid, then rolls down
+        const q = (f.t * 0.5 + (s > 0 ? 0.45 : 0)) % 1;
+        px(c, '#8fd0ff', x, ey + 3, 3, 1); px(c, '#ffffff', x + (f.t * 5 & 1), ey + 3);
+        if (q > 0.45) { const y = ey + 4 + Math.floor((q - 0.45) * 13); px(c, '#5db8ff', x + 1, y, 1, 2); px(c, '#d8f0ff', x + 1, y); }
+      }
+    }
+  }
+  function brows(c, sp, key, y0) {                            // inner ends up: worried
+    const y = y0 + sp.eye - 2, ex = sp.ex || 5;
+    if (key === 'frog') return;
+    for (const s of [-1, 1]) { px(c, INK, s < 0 ? -ex + 1 : ex - 2, y - 1); px(c, INK, s < 0 ? -ex - 1 : ex - 1, y, 2); px(c, INK, s < 0 ? -ex - 2 : ex + 1, y + 1); }
+  }
+  // mouth wide open, wailing
+  function wail(c, sp, key, f, y0) {
+    const w = 4, q = Math.floor(f.t * 9) & 1, my = key === 'frog' ? y0 + 8 : key === 'pig' ? y0 + sp.eye + 5 : y0 + sp.eye + 4;
+    if (key === 'penguin') { px(c, '#ffb039', -3, my - 3, 6, 2); px(c, INK, -3, my - 1, 6, 4 + q); px(c, '#ff6b81', -2, my + 1 + q, 4, 2); px(c, '#f08a24', -3, my + 3 + q, 6); return; }
+    px(c, INK, -w + 1, my - 1, w * 2 - 2); px(c, INK, -w, my, w * 2, 4 + q); px(c, INK, -w + 1, my + 4 + q, w * 2 - 2);
+    px(c, '#8f2140', -w + 1, my, w * 2 - 2, 2); px(c, '#ff6b81', -w + 1, my + 2, w * 2 - 2, 2 + q); px(c, '#ffffff', -2, my, 4);
+  }
+
   function face(c, sp, key, f, y0) {
+    drawFace(c, sp, key, f.wail ? { ...f, mouth: 0 } : f, y0);
+    if (f.cry === undefined) return;
+    brows(c, sp, key, y0);
+    if (f.wail) wail(c, sp, key, f, y0);
+    else if (!f.mouth && key === 'frog') { px(c, sp.pal.w, -5, y0 + 9, 10, 2); px(c, INK, -3, y0 + 9, 6); px(c, INK, -4, y0 + 10); px(c, INK, 3, y0 + 10); }
+    else if (!f.mouth && key !== 'penguin' && key !== 'pig') { const y = y0 + sp.eye + 5; px(c, sp.pal.w, -3, y - 1 + (key === 'bear' ? 1 : 0), 6, 3); px(c, INK, -2, y, 4); px(c, INK, -3, y + 1); px(c, INK, 2, y + 1); }
+    tears(c, sp, key, f, y0);
+  }
+  function drawFace(c, sp, key, f, y0) {
     const ey = y0 + sp.eye, ex = sp.ex || 5, eyes = f.eyes;
     if (key === 'frog') for (const s of [-1, 1]) { const x = s < 0 ? -ex - 2 : ex - 2; px(c, '#ffffff', x, ey - 1, 4, 4); }
     for (const s of [-1, 1]) {
@@ -148,6 +196,8 @@
       draw(c) { line(c, INK, 15, -5, 11, -13, 2); line(c, '#8a84a3', 14, -6, 11, -12); } },
     lighter: { hands: (a) => [-10, -8, 11 + R(2 * a.sway), -20], draw(c, a) { const x = 11 + R(2 * a.sway); px(c, '#8f97b8', x - 1, -25, 3, 4); px(c, '#ff9f1c', x - 1, -29 + (a.t * 6 & 1), 3, 4); px(c, '#fff3a0', x, -27, 1, 2); } },
     lantern: { hands: (a) => [-10, -8, 11 + R(2 * a.sway), -19], draw(c, a) { const x = 13 + R(3 * a.sway); line(c, '#7a5a24', 11 + R(2 * a.sway), -20, x, -26); disc(c, '#ffb02e', x, -27, 4, 3); px(c, '#fff0b0', x - 1, -28, 3, 3); px(c, '#e5383b', x - 2, -31, 5); px(c, '#e5383b', x - 2, -23, 5); } },
+    tissue: { hands: (a) => [-10, -8, 7 + R(Math.sin(a.t * 5)), -14], draw(c, a) { const x = 5 + R(Math.sin(a.t * 5)); px(c, '#ffffff', x, -20, 6, 5); px(c, '#d5e3f2', x, -16, 6); px(c, '#ffffff', x + 1, -21, 3); } },
+    umbrella: { hands: () => [-10, -8, 9, -13], draw(c) { line(c, '#8a8fa8', 9, -10, 9, -30); for (let i = 0; i < 6; i++) { const w = [3, 7, 10, 12, 13, 14][i]; px(c, i > 3 ? '#39405e' : '#4d577d', 8 - w, -35 + i, w * 2); } px(c, '#6b769f', 2, -33, 4); for (const x of [-6, 1, 8, 15]) px(c, '#39405e', x, -29, 3); px(c, '#8a8fa8', 8, -37, 1, 2); } },
     glow: { hands: (a) => { const s = R(4 * Math.sin(a.beat * 3.1416)); return [-12 + s, -20, 12 + s, -20]; },
       draw(c, a) { const h = INST.glow.hands(a), s = R(3 * Math.sin(a.beat * 3.1416)); line(c, a.glow, h[0], h[1], h[0] - 2 + s, h[1] - 9, 2); line(c, a.col, h[2], h[3], h[2] + 2 + s, h[3] - 9, 2); } },
   };
@@ -158,5 +208,5 @@
     for (let i = 0; i <= n; i++) { const [x, y] = at(i / n); px(c, sleeve, x - 1, y - 1, 3, 3); }
     px(c, fur, x1 - 2, y1 - 1, 4, 3); px(c, fur, x1 - 1, y1 - 2, 2, 5);
   }
-  root.Sprites = { INK, px, line, rows, disc, SPECIES, BODY, HAT, NECK, INST, face, limb };
+  root.Sprites = { INK, px, line, rows, disc, SPECIES, BODY, HAT, NECK, INST, face, sadEars, limb };
 })(window);

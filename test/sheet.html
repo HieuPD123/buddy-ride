@@ -4,5 +4,5 @@
 const q=new URLSearchParams(location.search),s=+(q.get('s')||2);let sd=9;Math.random=()=>((sd=sd*16807%2147483647)-1)/2147483646;
 for(const m of (q.get('only')||Object.keys(MOODS).join()).split(',')){const c=document.createElement('canvas');c.style.cssText=`width:${Car.W*s}px;image-rendering:pixelated;margin:4px`;o.append(c);
 const b=new Band(c);b.setMood(m);let last=-1;const T=+(q.get('at')||6.3);
-for(let t=0;t<T;t+=1/30){const bt=t*2,h=Math.floor(bt*2);b.push(q.get('sleep')?{loud:false,silent:9,vocal:0,intensity:0,bpm:0,conf:0,phase:0,bass:0,mid:0,high:0}:{loud:true,silent:0,kick:h!==last&&h%4===0,snare:h!==last&&h%4===2,hat:h!==last,vocal:.5+.4*Math.sin(t*9),intensity:+(q.get('i')||.8),energy:+(q.get('e')||.8),bass:.8,mid:.6,high:.5,bpm:120,conf:1,phase:bt%1});last=h;b.frame(1/30)}}
+for(let t=0;t<T;t+=1/30){const bt=t*2,h=Math.floor(bt*2);b.push(q.get('sleep')?{loud:false,silent:9,vocal:0,intensity:0,bpm:0,conf:0,phase:0,bass:0,mid:0,high:0}:{loud:true,silent:0,kick:h!==last&&h%4===0,snare:h!==last&&h%4===2,hat:h!==last,vocal:.5+.4*Math.sin(t*9),intensity:+(q.get('i')||.8),energy:+(q.get('e')||.8),lift:+(q.get('lift')||0),bass:.8,mid:.6,high:.5,bpm:120,conf:1,phase:bt%1});last=h;b.frame(1/30)}}
 </script>

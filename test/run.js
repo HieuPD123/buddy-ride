@@ -47,6 +47,9 @@ for (const [t, a, g] of [['Sầu Tím Thiệp Hồng', 'Quang Lê', 'viet'], ['L
   ['Jingle Bell Rock', 'Bobby Helms', 'xmas'], ['Nonstop Vinahouse 2026', 'DJ', 'edm'], ['Enter Sandman', 'Metallica', null], ['Rap Việt Tập 1', '', 'hiphop'], ['Nocturne Op.9 No.2', 'Chopin', 'classical'], ['Attention', 'Charlie Puth', null], ['Wrapped Around', 'X', null], ['Bạch Nguyệt Quang', 'Y', null], ['Lạc Trôi (Triple D Remix)', 'Sơn Tùng M-TP', 'edm']])
   ok(G.fromText(t, a) === g, `"${t}" -> ${G.fromText(t, a)}`);
 for (const [t, w] of [['Buồn Của Anh', true], ['Someone Like You', false], ['Ambassador', false], ['Người Yêu Cũ', true]]) ok(G.isSad(t) === w, `sad "${t}" -> ${G.isSad(t)}`);
+{ const L = require('../src/lyrics.js');
+  const sad = L.score('Em khóc một mình\nNước mắt rơi trong đêm\nChia tay rồi anh ơi\nCô đơn nơi này\nGiờ ta xa nhau'), fun = L.score('Dance all night\nParty people jump\nNhảy lên nào\nVui quá đi\nShake your body');
+  ok(L.sadLimit(sad) === 0.8 && L.sadLimit(fun) === 0 && L.sadLimit(null) === 0 && L.sadLimit(null, true) > 0.5, `lyrics: sad ${sad.sad} / ${sad.happy}, fun ${fun.sad} / ${fun.happy}`); }
 ok(G.isBroad('rock', 'Alternative') && !G.isBroad('rock', 'Metal') && !G.isBroad('jazz', 'Jazz'), 'broad genres');
 ok(G.cleanTitle('SƠN TÙNG M-TP | LẠC TRÔI | OFFICIAL MUSIC VIDEO') === 'SƠN TÙNG M-TP', 'cleanTitle keeps first part');
 (async () => {

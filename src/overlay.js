@@ -54,20 +54,21 @@ navigator.mediaDevices.addEventListener('devicechange', () => {   // headphones 
 
 // ---------- mood --------------------------------------------------------------------------
 let votes = { m: null, n: 0 };
-const CALM = ['ballad', 'chill', 'classical'];
+const CALM = ['sad', 'ballad', 'chill', 'classical'];
 band.setMood('chill');                        // start gently until something is known
 function pickMood() {                        // only when neither the title nor the store knew the genre
   if (!state.auto || !f.loud || f.stats.n < 5) return;
-  const m = state.mood ? (state.broad ? refineMood(state.mood, f.energy, state.sad, band.mood, f.stats) : state.mood) : moodFromSound(f.stats, f.bpm, band.mood);
+  const heard = state.mood || moodFromSound(f.stats, f.bpm, band.mood === 'sad' ? 'ballad' : band.mood);
+  const m = heard && (state.broad || (!state.mood && state.sad)) ? refineMood(heard, f.energy, state.sad, band.mood, f.stats) : heard;
   if (!m) return;
   votes = votes.m === m ? { m, n: votes.n + 1 } : { m, n: 1 };
   if (votes.n >= (CALM.includes(m) ? 2 : 3) && m !== band.mood) { band.setMood(m); buddy.send('mood', m); }
 }
 buddy.on('state', (s) => {
   state = { ...s, known: true };
-  // broad genres are settled by pickMood once a few seconds have been heard; until then a sad title starts softly
+  // broad genres are settled by pickMood once a few seconds have been heard; until then sad lyrics start the rain right away
   if (s.mood && (!s.auto || !s.broad)) band.setMood(s.mood);
-  else if (s.mood) band.setMood(refineMood(s.mood, f.stats && f.stats.n > 5 ? f.energy : 0.5, s.sad, band.mood));
+  else if (s.mood || s.sad) band.setMood(refineMood(s.mood || 'ballad', f.stats && f.stats.n > 5 ? f.energy : 0.5, s.sad, band.mood));
   const title = s.track ? [s.track.title, s.track.artist].filter(Boolean).join(' · ') : '';
   if (title && title !== lastTitle) { lastTitle = title; votes = { m: null, n: 0 }; if (cap) cap.an.reset(); showTag('♪ ' + title); }
 });

@@ -35,7 +35,7 @@
       this.oKick = new Onset(0.2, 1.8); this.oSnare = new Onset(0.2, 1.9); this.oHat = new Onset(0.09, 1.7);
       this.env = new Float32Array(HIST); this.envPos = 0; this.gridT = null;
       this.bpm = 0; this.conf = 0; this.beatT = 0; this.cand = 0; this.candN = 0; this.nextTempo = 0;
-      this.short = -60; this.long = -30; this.lo = -45; this.gain = 1; this.heard = false;
+      this.short = -60; this.long = -30; this.lo = -45; this.avg = -30; this.gain = 1; this.heard = false;
       this.stats = { cent: 0.3, bass: 0.4, perc: 0, voc: 0.3, conf: 0.3, fs: 0.11, fh: 0.05, n: 0 };
       this.silent = 0;
     }
@@ -82,11 +82,13 @@
       const vocal = loud ? this.pVoc.norm(vocRaw, dt) : 0;
 
       // intensity: how loud is this moment compared with the rest of the song
-      if (loud && !this.heard) { this.heard = true; this.long = this.short = db; this.lo = db - 9; }
+      if (loud && !this.heard) { this.heard = true; this.long = this.short = db; this.lo = db - 9; this.avg = db; }
       if (loud) {
         this.short += (db - this.short) * clamp(dt / 1.2);
         this.long = db > this.long ? this.long + (db - this.long) * clamp(dt / (this.stats.n < 3 ? 0.25 : 2)) : this.long - 0.25 * dt;
         this.lo = db < this.lo ? this.lo + (db - this.lo) * clamp(dt / 3) : this.lo + 0.4 * dt;
+        // level of the song so far; `lift` is how far the present moment rises above it (a chorus after a verse)
+        this.avg += (db - this.avg) * clamp(dt / (this.stats.n < 6 ? 3 : db > this.avg ? 45 : 20));
       } else this.short += (-60 - this.short) * clamp(dt / 1.2);
       const range = Math.max(9, this.long - this.lo);
       const intensity = clamp(1 - (this.long - this.short) / range);
@@ -107,7 +109,7 @@
       const period = this.bpm ? 60 / this.bpm : 0;
       const beats = period ? (t - this.beatT) / period : 0;
       return {
-        t, db, loud, kick, snare, hat, vocal, intensity,
+        t, db, loud, kick, snare, hat, vocal, intensity, lift: loud ? this.short - this.avg : 0,
         bass: loud ? this.pBass.norm(eBass, dt) : 0,
         mid: loud ? this.pMid.norm(eMid, dt) : 0,
         high: loud ? this.pHigh.norm(eHigh, dt) : 0,

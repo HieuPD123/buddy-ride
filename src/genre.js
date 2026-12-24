@@ -52,7 +52,7 @@ function fromText(title, artist, extra) {
 const SAD = /(?<![a-z0-9])(?:buon|khoc|co don|chia tay|nuoc mat|that tinh|dau long|mat em|mat anh|xa em|xa anh|nguoi yeu cu|sad|lonely|alone|cry|crying|tears|broken|heartbreak|goodbye|miss you)(?![a-z0-9])/;
 const isSad = (title) => SAD.test(fold(title));
 // Broad shelves that hold both party songs and tearjerkers: the sound gets the final say.
-const isBroad = (mood, store) => mood === 'pop' || mood === 'hiphop' || /alternative|r&b|soul|soundtrack/i.test(store || '');
+const isBroad = (mood, store) => mood === 'pop' || mood === 'ballad' || mood === 'hiphop' || /alternative|r&b|soul|soundtrack/i.test(store || '');
 const isStrong = (g, title, artist) => g === 'xmas' || g === 'viet' || STRONG.test(fold(`${title} ${artist}`));
 
 const cache = new Map();

@@ -3,11 +3,12 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const genre = require('./genre.js');
+const lyrics = require('./lyrics.js');
 
 const DEBUG = !!process.env.BUDDY_DEBUG;
 const log = (...a) => DEBUG && console.log(...a);
 const MOODS = [['pop', 'Pop'], ['rock', 'Rock / Metal'], ['edm', 'EDM / Remix'], ['hiphop', 'Hip-hop / Rap'], ['chill', 'Lo-fi / Chill'],
-  ['ballad', 'Ballad / Acoustic'], ['jazz', 'Jazz / Blues / R&B'], ['classical', 'Cổ điển'], ['tropical', 'Latin / Reggae'], ['viet', 'Bolero / Dân ca'], ['xmas', 'Giáng sinh']];
+  ['sad', 'Nhạc buồn'], ['ballad', 'Ballad / Acoustic'], ['jazz', 'Jazz / Blues / R&B'], ['classical', 'Cổ điển'], ['tropical', 'Latin / Reggae'], ['viet', 'Bolero / Dân ca'], ['xmas', 'Giáng sinh']];
 const SIZES = [[1, 'Nhỏ'], [1.6, 'Vừa'], [2.4, 'Lớn']];
 const ART = { w: 146, h: 84 }, HEAD = 26;       // the car in art pixels; HEAD: room for the song title above it
 const LINGER = 20000;                       // stay on screen this long after the music stops
@@ -17,7 +18,7 @@ app.setAppUserModelId('buddy.ride');
 app.disableHardwareAcceleration();          // a 240x120 canvas needs no GPU, and this saves a lot of memory
 
 const file = () => path.join(app.getPath('userData'), 'settings.json');
-let cfg = { show: true, autoHide: true, cruise: false, online: true, mood: 'auto', carSize: 1.6, carPos: null, sad: [] };
+let cfg = { show: true, autoHide: true, cruise: false, online: true, mood: 'auto', carSize: 1.6, carPos: null, sad: [], notSad: [] };
 const save = () => { try { fs.writeFileSync(file(), JSON.stringify(cfg)); } catch (e) { log('save failed', e.message); } };
 
 let win, tray, media, quitting = false, dragging = null;
@@ -64,7 +65,7 @@ function createWindow() {
 }
 
 // ---------- state -------------------------------------------------------------------------
-const pushState = () => send('state', { playing, mood: cfg.mood === 'auto' ? (base && base.mood) : cfg.mood, broad: !!(base && base.broad), sad: !!(base && base.sad), auto: cfg.mood === 'auto', track });
+const pushState = () => send('state', { playing, mood: cfg.mood === 'auto' ? (base && base.mood) : cfg.mood, broad: !!(base && base.broad), sad: (base && base.sad) || 0, auto: cfg.mood === 'auto', track });
 
 function refresh() {                        // decide whether the band should be on screen, and whether to listen
   const active = playing || !mediaOk;
@@ -88,14 +89,24 @@ function setShow(v) { cfg.show = v; save(); refresh(); }
 
 const trackKey = (t) => `${t.title}\n${t.artist}`;
 function toggleSad() {                       // remembered per song
-  const k = trackKey(track), had = cfg.sad.includes(k);
-  cfg.sad = had ? cfg.sad.filter((x) => x !== k) : [...cfg.sad, k].slice(-500);
+  const k = trackKey(track), on = detected !== 'sad', put = (list, yes) => [...list.filter((x) => x !== k), ...(yes ? [k] : [])].slice(-500);
+  cfg.sad = put(cfg.sad, on); cfg.notSad = put(cfg.notSad, !on);
   save(); identify(track);
 }
 let job = 0;
 async function identify(t) {
-  const id = ++job, set = (mood, why, store) => { if (id !== job) return; detected = mood; base = { mood, sad: genre.isSad(t.title), broad: genre.isBroad(mood, store) }; log('mood', mood, why); pushState(); updateTray(); };
-  if (cfg.sad.includes(trackKey(t))) return set('ballad', 'marked by user');
+  const id = ++job, sadTitle = genre.isSad(t.title), never = cfg.notSad.includes(trackKey(t));
+  let words = null, found = null;
+  const set = (mood, why, store) => {
+    if (id !== job) return;
+    found = { mood, why, store };
+    // party remixes, classical, Christmas and bolero keep their own car whatever the words say
+    const broad = genre.isBroad(mood, store), sad = !never && (broad || !mood) ? lyrics.sadLimit(words, sadTitle) : 0;
+    base = { mood, broad, sad }; if (!broad || !detected) detected = mood;
+    log('mood', mood, why, 'sad limit', sad); pushState(); updateTray();
+  };
+  if (cfg.sad.includes(trackKey(t))) return set('sad', 'marked by user');
+  if (cfg.online) lyrics.lookup(t.title, t.artist).then((w) => { words = w; log('lyrics', w && `sad ${w.sad.toFixed(1)} happy ${w.happy.toFixed(1)}`); if (found) set(found.mood, found.why, found.store); }).catch((e) => log('lyrics failed', e.message));
   const text = genre.fromText(t.title, t.artist, [t.album, t.genres].join(' '));
   if (text && genre.isStrong(text, t.title, t.artist)) return set(text, 'title');
   if (cfg.online) {
@@ -141,12 +152,12 @@ function menu() {
       { label: 'Tự động' + (cfg.mood === 'auto' && auto && playing ? ` (${auto[1].replace(/&/g, '&&')})` : ''), type: 'radio', checked: cfg.mood === 'auto', click: () => setMood('auto') }, { type: 'separator' },
       ...MOODS.map(([id, label]) => ({ label: label.replace(/&/g, '&&'), type: 'radio', checked: cfg.mood === id, click: () => setMood(id) }))] },
     { label: 'Kích cỡ', submenu: SIZES.map(([v, label]) => ({ label, type: 'radio', checked: cfg.carSize === v, click: () => { cfg.carSize = v; save(); place(); } })) },
-    { label: 'Bài này là nhạc buồn (nhớ luôn)', type: 'checkbox', checked: !!track && cfg.sad.includes(trackKey(track)), enabled: !!track, click: toggleSad },
+    { label: 'Bài này là nhạc buồn (nhớ luôn)', type: 'checkbox', checked: detected === 'sad', enabled: !!track, click: toggleSad },
     tick('Chạy qua lại trên màn hình', 'cruise', place),
     { label: 'Đưa về góc phải', click: () => { cfg.carPos = null; save(); place(); } },
     { type: 'separator' },
     tick('Tự ẩn khi tắt nhạc', 'autoHide', refresh),
-    tick('Tra thể loại trên mạng (iTunes)', 'online', () => track && identify(track)),
+    tick('Tra thể loại và lời bài hát trên mạng', 'online', () => track && identify(track)),
   ];
   if (app.isPackaged) items.push({ label: 'Mở cùng Windows', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin, click: (i) => app.setLoginItemSettings({ openAtLogin: i.checked }) });
   items.push({ type: 'separator' }, { label: 'Thoát', click: () => { quitting = true; app.quit(); } });
