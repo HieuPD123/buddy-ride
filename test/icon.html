@@ -1,0 +1,6 @@
+<!doctype html><body style="margin:0;background:transparent"><canvas id=c width=32 height=32 style="width:256px;height:256px;image-rendering:pixelated;display:block"></canvas>
+<script src="../src/sprites.js"></script><script>
+const S=Sprites,sp=S.SPECIES.cat,mk=()=>{const c=document.createElement('canvas');c.width=c.height=32;return c.getContext('2d')},t=mk();t.translate(16,13);
+S.rows(t,sp.head,sp.pal,-11,0,true);S.face(t,sp,'cat',{eyes:'happy',mouth:3},0);S.HAT.phones(t,sp.top,sp.eye+1,'#ff5d8f','#ffffff');t.setTransform(1,0,0,1,0,0);
+const s=mk();s.drawImage(t.canvas,0,0);s.globalCompositeOperation='source-in';s.fillStyle=S.INK;s.fillRect(0,0,32,32);
+const g=c.getContext('2d');g.translate(0,-5);for(const[x,y]of[[1,0],[-1,0],[0,1],[0,-1]])g.drawImage(s.canvas,x,y);g.drawImage(t.canvas,0,0)</script>

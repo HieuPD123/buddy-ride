@@ -1,0 +1,16 @@
+{
+  "name": "buddy-band",
+  "productName": "Buddy Band",
+  "version": "1.0.0",
+  "description": "Ban nhạc thú pixel chạy ở khay hệ thống, diễn theo nhạc đang phát",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/run.js",
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.2"
+  }
+}

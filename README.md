@@ -1,0 +1,47 @@
+# Buddy Band
+
+Sáu bạn thú pixel ngồi xe mui trần, nằm ở khay hệ thống Windows và quẩy theo nhạc bạn đang mở.
+
+![Các kiểu xe theo thể loại nhạc](docs/preview.png)
+
+- **Tự xuất hiện khi có nhạc.** Mở nhạc trên trình duyệt là xe lái vào góc màn hình, tắt nhạc thì xe chạy đi.
+- **Theo beat thật.** App nghe tiếng máy phát ra để bắt nhịp, giọng hát và độ sung của bài.
+- **11 phong cách.** Pop, Rock, EDM, Hip-hop, Lo-fi, Ballad, Jazz/R&B, Cổ điển, Latin, Bolero/Dân ca và Giáng sinh, mỗi kiểu có xe, đồ mặc và điệu nhảy riêng.
+- **Không cản việc.** Bấm chuột quanh xe vẫn trúng cửa sổ bên dưới. Kéo xe để đổi chỗ, bấm vào một bạn để bạn ấy thả tim.
+
+Chuột phải vào icon ở khay để đổi phong cách, kích cỡ, cho xe chạy dọc màn hình hoặc đánh dấu bài buồn.
+
+## Chạy từ mã nguồn
+
+Cần Windows 10/11 và Node.js 22.12 trở lên.
+
+```powershell
+npm install
+npm start
+```
+
+Đóng gói thành `.exe` trong thư mục `dist`:
+
+```powershell
+npm run build
+```
+
+## Quyền riêng tư
+
+- Âm thanh chỉ được phân tích trong bộ nhớ, không ghi lại và không gửi đi. App không quay màn hình.
+- Tên bài và ca sĩ được gửi tới iTunes Search API của Apple để tra thể loại. Tắt trong menu: **Tra thể loại trên mạng (iTunes)**.
+
+## Cấu trúc
+
+| File | Việc |
+| --- | --- |
+| `src/main.js` | Khay hệ thống, cửa sổ, cài đặt |
+| `src/media.ps1` | Đọc bài đang phát từ Windows |
+| `src/genre.js` | Đoán thể loại từ tên bài và iTunes |
+| `src/analyzer.js` | Bắt beat, BPM, giọng hát, độ sung |
+| `src/overlay.js` | Nối âm thanh, chuột và hình vẽ |
+| `src/band.js` | Điệu nhảy, biểu cảm, hiệu ứng |
+| `src/car.js` | Các kiểu xe |
+| `src/sprites.js` | Hình pixel của nhân vật, mũ, nhạc cụ |
+
+`npm test` kiểm tra bộ bắt nhịp và đoán thể loại. Mở `test/sheet.html` để xem mọi kiểu xe cùng lúc.

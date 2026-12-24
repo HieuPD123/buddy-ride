@@ -1,0 +1,193 @@
+const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, screen, session } = require('electron');
+const { spawn } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const genre = require('./genre.js');
+
+const DEBUG = !!process.env.BUDDY_DEBUG;
+const log = (...a) => DEBUG && console.log(...a);
+const MOODS = [['pop', 'Pop'], ['rock', 'Rock / Metal'], ['edm', 'EDM / Remix'], ['hiphop', 'Hip-hop / Rap'], ['chill', 'Lo-fi / Chill'],
+  ['ballad', 'Ballad / Acoustic'], ['jazz', 'Jazz / Blues / R&B'], ['classical', 'Cổ điển'], ['tropical', 'Latin / Reggae'], ['viet', 'Bolero / Dân ca'], ['xmas', 'Giáng sinh']];
+const SIZES = [[1, 'Nhỏ'], [1.6, 'Vừa'], [2.4, 'Lớn']];
+const ART = { w: 146, h: 84 }, HEAD = 26;       // the car in art pixels; HEAD: room for the song title above it
+const LINGER = 20000;                       // stay on screen this long after the music stops
+
+if (!app.requestSingleInstanceLock()) app.quit();
+app.setAppUserModelId('buddy.band');
+app.disableHardwareAcceleration();          // a 240x120 canvas needs no GPU, and this saves a lot of memory
+
+const file = () => path.join(app.getPath('userData'), 'settings.json');
+let cfg = { show: true, autoHide: true, cruise: false, online: true, mood: 'auto', carSize: 1.6, carPos: null, sad: [] };
+const save = () => { try { fs.writeFileSync(file(), JSON.stringify(cfg)); } catch (e) { log('save failed', e.message); } };
+
+let win, tray, media, quitting = false, dragging = null;
+let track = null, playing = false, mediaOk = false, detected = null, base = null, shown = false, hideTimer = null, leaveTimer = null;
+
+// ---------- window ------------------------------------------------------------------------
+function metrics() {                        // whole device pixels per art pixel keeps the art crisp at 125% / 150% scaling
+  const p = cfg.carPos, d = p ? screen.getDisplayNearestPoint(p) : screen.getPrimaryDisplay();
+  const n = Math.max(1, Math.round(cfg.carSize * d.scaleFactor)), w = ART.w * n / d.scaleFactor, h = ART.h * n / d.scaleFactor;
+  return { d, w: Math.ceil(w), h: Math.ceil(h) + HEAD, cssW: w, cssH: h };
+}
+function place() {
+  const m = metrics(), a = m.d.workArea;
+  let x = a.x + a.width - m.w, y = a.y + a.height - m.h;        // flush with the edge, so the car drives in from off screen
+  if (cfg.carPos) { x = Math.min(Math.max(cfg.carPos.x, a.x), a.x + a.width - m.w); y = Math.min(Math.max(cfg.carPos.y, a.y), a.y + a.height - m.h); }
+  win.setBounds({ x: Math.round(x), y: Math.round(y), width: m.w, height: m.h });
+  cruiseX = x; dir = x + m.w / 2 > a.x + a.width / 2 ? -1 : 1;   // face the open side of the screen
+  send('layout', { w: m.cssW, h: m.cssH, dir });
+}
+let cruiseX = 0, dir = -1, speed = 0;
+function cruise() {                          // optional: actually drive along the screen, turning round at the edges
+  if (!cfg.cruise || !shown || dragging || !speed) return;
+  const m = metrics(), a = m.d.workArea, max = a.x + a.width - m.w;
+  cruiseX += dir * speed / 30;
+  if (cruiseX <= a.x || cruiseX >= max) { cruiseX = Math.min(Math.max(cruiseX, a.x), max); dir = cruiseX <= a.x ? 1 : -1; send('dir', dir); }
+  win.setBounds({ x: Math.round(cruiseX), y: win.getBounds().y, width: m.w, height: m.h });
+}
+const send = (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); };
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 240, height: 160, show: false, frame: false, transparent: true, resizable: false, movable: false, hasShadow: false,
+    skipTaskbar: true, focusable: false, alwaysOnTop: true, fullscreenable: false, maximizable: false, title: 'Buddy Band',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, backgroundThrottling: false },
+  });
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.setIgnoreMouseEvents(true, { forward: true });
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.on('close', (e) => { if (!quitting) { e.preventDefault(); setShow(false); } });
+  win.webContents.on('did-finish-load', () => { place(); pushState(); refresh(); });
+  if (DEBUG) win.webContents.on('console-message', (e) => console.log('[page]', e.message));
+  win.loadFile(path.join(__dirname, 'overlay.html'));
+}
+
+// ---------- state -------------------------------------------------------------------------
+const pushState = () => send('state', { playing, mood: cfg.mood === 'auto' ? (base && base.mood) : cfg.mood, broad: !!(base && base.broad), sad: !!(base && base.sad), auto: cfg.mood === 'auto', track });
+
+function refresh() {                        // decide whether the band should be on screen, and whether to listen
+  const active = playing || !mediaOk;
+  clearTimeout(hideTimer);
+  if (cfg.show && (active || !cfg.autoHide)) reveal(true);
+  else if (!cfg.show) reveal(false);
+  else if (shown) hideTimer = setTimeout(() => reveal(false), LINGER);
+  if (win && !win.webContents.isLoading()) {
+    const want = cfg.show && active;        // user-gesture flag is required by getDisplayMedia
+    win.webContents.executeJavaScript(`window.listen(${want})`, true).catch((e) => log('listen', e.message));
+  }
+  updateTray();
+}
+function reveal(on) {
+  if (on === shown) return;
+  shown = on; clearTimeout(leaveTimer);
+  if (on) { place(); win.showInactive(); win.setAlwaysOnTop(true, 'screen-saver'); send('visible', true); }
+  else { send('visible', false); leaveTimer = setTimeout(() => win.hide(), 1500); }
+}
+function setShow(v) { cfg.show = v; save(); refresh(); }
+
+const trackKey = (t) => `${t.title}\n${t.artist}`;
+function toggleSad() {                       // remembered per song
+  const k = trackKey(track), had = cfg.sad.includes(k);
+  cfg.sad = had ? cfg.sad.filter((x) => x !== k) : [...cfg.sad, k].slice(-500);
+  save(); identify(track);
+}
+let job = 0;
+async function identify(t) {
+  const id = ++job, set = (mood, why, store) => { if (id !== job) return; detected = mood; base = { mood, sad: genre.isSad(t.title), broad: genre.isBroad(mood, store) }; log('mood', mood, why); pushState(); updateTray(); };
+  if (cfg.sad.includes(trackKey(t))) return set('ballad', 'marked by user');
+  const text = genre.fromText(t.title, t.artist, [t.album, t.genres].join(' '));
+  if (text && genre.isStrong(text, t.title, t.artist)) return set(text, 'title');
+  if (cfg.online) {
+    try { const r = await genre.lookup(t.title, t.artist); if (r && r.mood) return set(r.mood, 'store: ' + r.store, r.store); } catch (e) { log('lookup failed', e.message); }
+  }
+  set(text, text ? 'title' : 'sound');      // null: the renderer decides from the sound
+}
+function onMedia(list) {
+  mediaOk = true;
+  const s = list.find((x) => x.playing && x.current) || list.find((x) => x.playing) || null;
+  const was = playing; playing = !!s;
+  const key = (t) => t && `${t.title}\n${t.artist}`;
+  if (s && s.title && key(s) !== key(track)) { track = { title: s.title, artist: s.artist, album: s.album, genres: s.genres }; detected = base = null; log('track', track.title, '/', track.artist, '/', s.app); pushState(); identify(track); }
+  if (was !== playing) { log('playing', playing); pushState(); }
+  refresh();
+}
+function watchMedia() {
+  const script = path.join(__dirname, 'media.ps1').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep);
+  const exe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32\\WindowsPowerShell\\v1.0\\powershell.exe');
+  media = spawn(exe, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-ParentId', String(process.pid)], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  let buf = '';
+  media.stdout.on('data', (d) => {
+    buf += d; let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      try { onMedia([].concat(JSON.parse(Buffer.from(l, 'base64').toString('utf8')))); } catch (e) { log('bad media line', e.message); }
+    }
+  });
+  media.stderr.on('data', (d) => log('media:', String(d)));
+  media.on('error', (e) => log('media helper', e.message));
+  media.on('exit', () => { mediaOk = false; playing = false; if (!quitting) { refresh(); setTimeout(watchMedia, 15000); } });
+}
+
+// ---------- tray --------------------------------------------------------------------------
+function menu() {
+  const auto = MOODS.find((m) => m[0] === detected);
+  const tick = (label, key, fn) => ({ label, type: 'checkbox', checked: !!cfg[key], click: (i) => { cfg[key] = i.checked; save(); fn(); } });
+  const items = [
+    { label: track && playing ? `♪ ${track.title}`.slice(0, 48).replace(/&/g, '&&') : 'Chưa có nhạc', enabled: false },
+    { type: 'separator' },
+    { label: 'Hiện xe nhạc', type: 'checkbox', checked: cfg.show, click: () => setShow(!cfg.show) },
+    { label: 'Phong cách', submenu: [
+      { label: 'Tự động' + (cfg.mood === 'auto' && auto && playing ? ` (${auto[1].replace(/&/g, '&&')})` : ''), type: 'radio', checked: cfg.mood === 'auto', click: () => setMood('auto') }, { type: 'separator' },
+      ...MOODS.map(([id, label]) => ({ label: label.replace(/&/g, '&&'), type: 'radio', checked: cfg.mood === id, click: () => setMood(id) }))] },
+    { label: 'Kích cỡ', submenu: SIZES.map(([v, label]) => ({ label, type: 'radio', checked: cfg.carSize === v, click: () => { cfg.carSize = v; save(); place(); } })) },
+    { label: 'Bài này là nhạc buồn (nhớ luôn)', type: 'checkbox', checked: !!track && cfg.sad.includes(trackKey(track)), enabled: !!track, click: toggleSad },
+    tick('Chạy qua lại trên màn hình', 'cruise', place),
+    { label: 'Đưa về góc phải', click: () => { cfg.carPos = null; save(); place(); } },
+    { type: 'separator' },
+    tick('Tự ẩn khi tắt nhạc', 'autoHide', refresh),
+    tick('Tra thể loại trên mạng (iTunes)', 'online', () => track && identify(track)),
+  ];
+  if (app.isPackaged) items.push({ label: 'Mở cùng Windows', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin, click: (i) => app.setLoginItemSettings({ openAtLogin: i.checked }) });
+  items.push({ type: 'separator' }, { label: 'Thoát', click: () => { quitting = true; app.quit(); } });
+  return Menu.buildFromTemplate(items);
+}
+function setMood(m) { cfg.mood = m; save(); pushState(); updateTray(); }
+function updateTray() {
+  if (!tray) return;
+  tray.setToolTip(playing && track ? `Buddy Band: ${track.title}`.slice(0, 120) : 'Buddy Band');
+  tray.setContextMenu(menu());
+}
+
+// ---------- app ---------------------------------------------------------------------------
+app.on('second-instance', () => setShow(true));
+app.on('window-all-closed', () => {});
+app.on('before-quit', () => { quitting = true; if (media) media.kill(); });
+app.whenReady().then(() => {
+  try { cfg = { ...cfg, ...JSON.parse(fs.readFileSync(file(), 'utf8')) }; } catch { /* first run */ }
+  cfg.show = true;
+  // System sound only. The mandatory video track is our own window, never the screen, and is stopped at once.
+  session.defaultSession.setDisplayMediaRequestHandler((req, cb) => cb({ video: req.frame, audio: 'loopback' }));
+  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '../assets/tray.png')));
+  tray.on('click', () => setShow(!cfg.show));
+  createWindow(); updateTray(); watchMedia();
+  screen.on('display-metrics-changed', () => { if (win) place(); });
+  screen.on('display-removed', () => { if (win) place(); });
+
+  ipcMain.on('solid', (_e, v) => { if (!dragging) win.setIgnoreMouseEvents(!v, { forward: true }); });
+  ipcMain.on('speed', (_e, v) => { speed = Math.min(120, Math.max(0, Number(v) || 0)); });
+  setInterval(cruise, 33);
+  ipcMain.on('menu', () => menu().popup({ window: win }));
+  ipcMain.on('mood', (_e, m) => { if (cfg.mood === 'auto' && MOODS.some((x) => x[0] === m)) { detected = m; log('mood', m, 'from sound'); updateTray(); } });
+  ipcMain.on('drag', (_e, on) => {
+    clearInterval(dragging); dragging = null;
+    if (!on) { const b = win.getBounds(); if (moved) { cfg.carPos = { x: b.x, y: b.y }; save(); place(); } return; }
+    const c = screen.getCursorScreenPoint(), b = win.getBounds(); moved = false;
+    dragging = setInterval(() => {
+      const p = screen.getCursorScreenPoint();
+      if (!moved && Math.hypot(p.x - c.x, p.y - c.y) < 5) return;
+      moved = true; win.setBounds({ ...b, x: b.x + p.x - c.x, y: b.y + p.y - c.y });
+    }, 16);
+  });
+});
+let moved = false;
