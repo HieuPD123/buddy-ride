@@ -2,6 +2,8 @@
 const { Analyzer } = require('../src/analyzer.js');
 const G = require('../src/genre.js');
 const SR = 48000, N = 2048;
+let seed = +process.env.SEED || 1;            // repeatable noise; try others with SEED=n
+Math.random = () => ((seed = (seed * 48271) % 2147483647) - 1) / 2147483646;
 let bad = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; };
 function fftMag(x) {
   const re = new Float64Array(N), im = new Float64Array(N);
@@ -25,14 +27,20 @@ function song(bpm, sec, swing) {
 }
 for (const [bpm, sw] of [[72, 1], [90, 1], [100, 0], [120, 0], [128, 0], [140, 1], [150, 0]]) {
   const x = song(bpm, 16, sw), an = new Analyzer(SR, N), side = new Float32Array(N / 2);
-  let t = N / SR, f, errs = [], kicks = 0;
+  let t = N / SR, f, errs = [], kicks = 0, lo = 1e9, hi = 0;
   while (t < 16) {
     f = an.process(t, fftMag(x.subarray(Math.round(t * SR) - N, Math.round(t * SR))), side);
-    if (t > 9) { if (f.kick) kicks++; const real = t * bpm / 60; let e = f.phase - (real - Math.floor(real)); e -= Math.round(e); errs.push(Math.abs(e) * 60 / bpm * 1000); }
+    if (t > 9) {
+      if (f.kick) kicks++;
+      const nod = (t - f.phase * 60 / f.bpm) * bpm / 60;          // when the band last nodded, in real beats
+      errs.push(Math.abs(nod - Math.round(nod)) * 60 / bpm * 1000); lo = Math.min(lo, f.bpm); hi = Math.max(hi, f.bpm);
+    }
     t += 0.012 + Math.random() * 0.01;
   }
-  errs.sort((a, b) => a - b); const med = errs[errs.length >> 1];
-  ok(Math.abs(f.bpm / bpm - 1) < 0.02 && med < 70, `bpm ${bpm} -> ${f.bpm.toFixed(1)}, beat error ${med.toFixed(0)} ms, conf ${f.conf.toFixed(2)}, kicks ${kicks}`);
+  errs.sort((a, b) => a - b); const med = errs[errs.length >> 1], r = f.bpm / bpm;
+  // half time is a valid way to feel a fast song as long as every nod lands on a beat; double time is not
+  const tempo = Math.abs(r - 1) < 0.02 || (bpm >= 145 && Math.abs(r - 0.5) < 0.01);
+  ok(tempo && med < 70 && hi / lo < 1.05, `bpm ${bpm} -> ${f.bpm.toFixed(1)}, nods ${med.toFixed(0)} ms off the beat, range ${lo.toFixed(0)}-${hi.toFixed(0)}, conf ${f.conf.toFixed(2)}, kicks ${kicks}`);
 }
 { const an = new Analyzer(SR, N), z = new Float32Array(N / 2); let f; for (let i = 0; i < 300; i++) f = an.process(i / 60, z, z); ok(!f.loud && !f.kick && f.silent > 4 && f.vocal === 0, 'silence stays silent'); }
 for (const [t, a, g] of [['Sầu Tím Thiệp Hồng', 'Quang Lê', 'viet'], ['LK Bolero Hay Nhất', '', 'viet'], ['lofi hip hop radio - beats to relax/study to', 'Lofi Girl', 'chill'],

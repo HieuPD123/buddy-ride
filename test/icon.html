@@ -1,6 +1,10 @@
-<!doctype html><body style="margin:0;background:transparent"><canvas id=c width=32 height=32 style="width:256px;height:256px;image-rendering:pixelated;display:block"></canvas>
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:transparent"><canvas id=c width=32 height=32 style="width:256px;height:256px;image-rendering:pixelated;display:block"></canvas>
 <script src="../src/sprites.js"></script><script>
-const S=Sprites,sp=S.SPECIES.cat,mk=()=>{const c=document.createElement('canvas');c.width=c.height=32;return c.getContext('2d')},t=mk();t.translate(16,13);
-S.rows(t,sp.head,sp.pal,-11,0,true);S.face(t,sp,'cat',{eyes:'happy',mouth:3},0);S.HAT.phones(t,sp.top,sp.eye+1,'#ff5d8f','#ffffff');t.setTransform(1,0,0,1,0,0);
-const s=mk();s.drawImage(t.canvas,0,0);s.globalCompositeOperation='source-in';s.fillStyle=S.INK;s.fillRect(0,0,32,32);
-const g=c.getContext('2d');g.translate(0,-5);for(const[x,y]of[[1,0],[-1,0],[0,1],[0,-1]])g.drawImage(s.canvas,x,y);g.drawImage(t.canvas,0,0)</script>
+// app icon: Miu in a small pink convertible. Screenshot at 256x256 with a transparent background -> assets/icon.png
+const S=Sprites,{px,disc}=S,sp=S.SPECIES.cat,mk=()=>{const c=document.createElement('canvas');c.width=c.height=32;return c.getContext('2d')},g=c.getContext('2d');
+function part(fn){const t=mk();fn(t);t.setTransform(1,0,0,1,0,0);const s=mk();s.drawImage(t.canvas,0,0);s.globalCompositeOperation='source-in';s.fillStyle=S.INK;s.fillRect(0,0,32,32);
+for(const[x,y]of[[1,0],[-1,0],[0,1],[0,-1]])g.drawImage(s.canvas,x,y);g.drawImage(t.canvas,0,0)}
+part(t=>{t.translate(14,2);S.rows(t,sp.head,sp.pal,-11,0,true);S.face(t,sp,'cat',{eyes:'happy',mouth:2},0)});
+part(t=>{px(t,'#ff6fa3',2,18,24,5);px(t,'#ff6fa3',2,20,28,5);px(t,'#e04c86',1,23,30,4);px(t,'#ffffff',2,18,24,1);px(t,'#fff6c8',28,21,2,2);px(t,'#c1121f',1,21,1,2)});
+part(t=>{for(const x of[8,23]){disc(t,'#4a4358',x,27,3);disc(t,'#ffe14d',x,27,1)}});
+</script>

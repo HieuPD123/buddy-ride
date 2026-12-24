@@ -1,4 +1,4 @@
-# Buddy Band
+# Buddy Ride
 
 Sáu bạn thú pixel ngồi xe mui trần, nằm ở khay hệ thống Windows và quẩy theo nhạc bạn đang mở.
 

@@ -13,7 +13,7 @@ const ART = { w: 146, h: 84 }, HEAD = 26;       // the car in art pixels; HEAD: 
 const LINGER = 20000;                       // stay on screen this long after the music stops
 
 if (!app.requestSingleInstanceLock()) app.quit();
-app.setAppUserModelId('buddy.band');
+app.setAppUserModelId('buddy.ride');
 app.disableHardwareAcceleration();          // a 240x120 canvas needs no GPU, and this saves a lot of memory
 
 const file = () => path.join(app.getPath('userData'), 'settings.json');
@@ -50,7 +50,7 @@ const send = (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch
 function createWindow() {
   win = new BrowserWindow({
     width: 240, height: 160, show: false, frame: false, transparent: true, resizable: false, movable: false, hasShadow: false,
-    skipTaskbar: true, focusable: false, alwaysOnTop: true, fullscreenable: false, maximizable: false, title: 'Buddy Band',
+    skipTaskbar: true, focusable: false, alwaysOnTop: true, fullscreenable: false, maximizable: false, title: 'Buddy Ride',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, backgroundThrottling: false },
   });
   win.setAlwaysOnTop(true, 'screen-saver');
@@ -155,7 +155,7 @@ function menu() {
 function setMood(m) { cfg.mood = m; save(); pushState(); updateTray(); }
 function updateTray() {
   if (!tray) return;
-  tray.setToolTip(playing && track ? `Buddy Band: ${track.title}`.slice(0, 120) : 'Buddy Band');
+  tray.setToolTip(playing && track ? `Buddy Ride: ${track.title}`.slice(0, 120) : 'Buddy Ride');
   tray.setContextMenu(menu());
 }
 

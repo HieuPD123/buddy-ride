@@ -1,8 +1,8 @@
 {
-  "name": "buddy-band",
-  "productName": "Buddy Band",
+  "name": "buddy-ride",
+  "productName": "Buddy Ride",
   "version": "1.0.0",
-  "description": "Ban nhạc thú pixel chạy ở khay hệ thống, diễn theo nhạc đang phát",
+  "description": "Sáu bạn thú pixel lái xe mui trần, quẩy theo nhạc đang phát",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",

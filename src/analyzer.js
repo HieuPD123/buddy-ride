@@ -137,7 +137,9 @@
       // peak near an exact (possibly fractional) lag
       const P = (l) => Math.max(A(Math.floor(l)), A(Math.ceil(l)));
       let best = -1, bl = 0;
-      const score = (l) => (A(l) + 0.6 * P(2 * l) + 0.4 * P(4 * l)) * Math.exp(-0.5 * (Math.log2(6000 / l / 108) / 0.75) ** 2);
+      // once a full window has been heard the current tempo gets a head start, so it does not flip to double / half time mid-song
+      const held = this.envPos >= HIST ? 6000 / this.bpm : 0, stick = (l) => (Math.abs(l - held) <= 2 ? 1.15 : 1);
+      const score = (l) => stick(l) * (A(l) + 0.6 * P(2 * l) + 0.4 * P(4 * l)) * Math.exp(-0.5 * (Math.log2(6000 / l / 108) / 0.75) ** 2);
       for (let l = 33; l <= 100; l++) { const s = score(l); if (s > best) { best = s; bl = l; } }
       if (best <= 0) { this.conf *= 0.7; return; }
       // refine on the 4-beat lag for a 4x finer tempo resolution
