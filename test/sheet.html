@@ -1,8 +1,8 @@
 <!doctype html><meta charset="utf-8"><body style="margin:0;background:#6d7f99;font:12px sans-serif;color:#fff"><div id="o" style="display:flex;flex-wrap:wrap"></div>
-<script src="../src/sprites.js"></script><script src="../src/car.js"></script><script src="../src/band.js"></script><script>
-// contact sheet: simulated music, one tile per mood. ?only=rock,pop  ?s=2  ?at=6.3  ?sleep=1
+<script src="../src/sprites.js"></script><script src="../src/car.js"></script><script src="../src/rescue.js"></script><script src="../src/band.js"></script><script>
+// contact sheet: simulated music, one tile per mood. ?only=rock,pop  ?s=2  ?at=6.3  ?sleep=1  ?stop=5 (music ends 5 s before the picture)  ?bare=1 (empty car)  ?back=3 (music returns 3 s before the picture)
 const q=new URLSearchParams(location.search),s=+(q.get('s')||2);let sd=9;Math.random=()=>((sd=sd*16807%2147483647)-1)/2147483646;
 for(const m of (q.get('only')||Object.keys(MOODS).join()).split(',')){const c=document.createElement('canvas');c.style.cssText=`width:${Car.W*s}px;image-rendering:pixelated;margin:4px`;o.append(c);
-const b=new Band(c);b.setMood(m);let last=-1;const T=+(q.get('at')||6.3);
-for(let t=0;t<T;t+=1/30){const bt=t*2,h=Math.floor(bt*2);b.push(q.get('sleep')?{loud:false,silent:9,vocal:0,intensity:0,bpm:0,conf:0,phase:0,bass:0,mid:0,high:0}:{loud:true,silent:0,kick:h!==last&&h%4===0,snare:h!==last&&h%4===2,hat:h!==last,vocal:.5+.4*Math.sin(t*9),intensity:+(q.get('i')||.8),energy:+(q.get('e')||.8),lift:+(q.get('lift')||0),bass:.8,mid:.6,high:.5,bpm:120,conf:1,phase:bt%1});last=h;b.frame(1/30)}}
+const b=new Band(c);b.setMood(m);if(q.get('chorus'))b.section={pos:50,end:200,chorus:[[1,199]]};if(q.get('bare'))b.buddy=()=>{};let last=-1;const T=+(q.get('at')||6.3);
+for(let t=0;t<T;t+=1/30){const bt=t*2,h=Math.floor(bt*2);b.push(q.get('sleep')||(t>T-(+q.get('stop')||0)&&t<=T-(+q.get('back')||0))?{loud:false,silent:9,vocal:0,intensity:0,bpm:0,conf:0,phase:0,bass:0,mid:0,high:0}:{loud:true,silent:0,kick:h!==last&&h%4===0,snare:h!==last&&h%4===2,hat:h!==last,vocal:.5+.4*Math.sin(t*9),intensity:+(q.get('i')||.8),energy:+(q.get('e')||.8),lift:+(q.get('lift')||0),bass:.8,mid:.6,high:.5,bpm:120,conf:1,phase:bt%1});last=h;b.frame(1/30)}}
 </script>

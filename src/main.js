@@ -10,7 +10,7 @@ const log = (...a) => DEBUG && console.log(...a);
 const MOODS = [['pop', 'Pop'], ['rock', 'Rock / Metal'], ['edm', 'EDM / Remix'], ['hiphop', 'Hip-hop / Rap'], ['chill', 'Lo-fi / Chill'],
   ['sad', 'Nhạc buồn'], ['ballad', 'Ballad / Acoustic'], ['jazz', 'Jazz / Blues / R&B'], ['classical', 'Cổ điển'], ['tropical', 'Latin / Reggae'], ['viet', 'Bolero / Dân ca'], ['xmas', 'Giáng sinh']];
 const SIZES = [[1, 'Nhỏ'], [1.6, 'Vừa'], [2.4, 'Lớn']];
-const ART = { w: 146, h: 84 }, HEAD = 26;       // the car in art pixels; HEAD: room for the song title above it
+const ART = { w: 178, h: 84 }, HEAD = 26;       // the car in art pixels; HEAD: room for the song title above it
 const LINGER = 20000;                       // stay on screen this long after the music stops
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -102,7 +102,7 @@ async function identify(t) {
     if (id !== job) return;
     found = { mood, why, store };
     // party remixes, classical, Christmas and bolero keep their own car whatever the words say
-    const broad = genre.isBroad(mood, store), sad = !never && (broad || !mood) ? lyrics.sadLimit(words, sadTitle) : 0;
+    const broad = genre.isBroad(mood, store), sad = never || !(broad || !mood) ? 0 : genre.isKnownSad(t.title) ? 9 : lyrics.sadLimit(words, sadTitle);
     base = { mood, broad, sad }; if (!broad || !detected) detected = mood;
     log('mood', mood, why, 'sad limit', sad); pushState(); updateTray();
   };

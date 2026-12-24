@@ -42,14 +42,15 @@ async function lookup(title, artist, fetchFn = fetch) {
   const t = cleanTitle(title, 2).replace(/ - /g, ' '), a = cleanArtist(artist), have = new Set([...words(t), ...words(a)]);
   // "SONG - A x B x C | OFFICIAL MV": search the whole thing, then the parts with only the lead artist
   const parts = cleanTitle(title, 2).split(' - ').map((p) => p.split(/\s(?:x|&|,|vs\.?)\s|,/i)[0].trim()).filter(Boolean);
-  const queries = [...new Set([t, parts.slice(0, 2).join(' '), `${parts[0] || ''} ${a}`, `${parts[1] || ''} ${a}`, parts.length > 1 ? parts[0] : ''].map((q) => q.replace(/\s+/g, ' ').trim()).filter((q) => q.length > 2))].slice(0, 4);
+  const queries = [...new Set([t, parts.slice(0, 2).join(' '), `${parts[0] || ''} ${a}`, `${parts[1] || ''} ${a}`, parts.length > 1 ? parts[0] : '', words(parts[0] || '').length >= 5 ? parts[0] : ''].map((q) => q.replace(/\s+/g, ' ').trim()).filter((q) => q.length > 2))].slice(0, 4);
   let out = null, refused = 0;
   for (const q of queries) {
     const r = await fetchFn(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'desktop-music-widget/1.0' } });
     if (!r.ok) { refused = r.status; continue; }
     const hits = (await r.json()).filter((x) => {      // the title must be this song's, and so must the artist
-      const n = words(cleanTitle(x.trackName)), by = words(x.artistName);
-      return x.plainLyrics && n.length && n.filter((w) => have.has(w)).length / n.length >= 0.7 && by.some((w) => have.has(w));
+      const n = words(cleanTitle(x.trackName)), by = words(x.artistName), same = n.filter((w) => have.has(w)).length / n.length;
+      // lyric channels often leave the artist out: a long title that matches in full is enough
+      return x.plainLyrics && n.length && ((same >= 0.7 && by.some((w) => have.has(w))) || (same === 1 && n.length >= 5));
     });
     if (hits.length) out = score(hits[0].plainLyrics);
     if (out) {                                       // versions differ in length; the player's duration picks one later

@@ -77,7 +77,24 @@
     px(c, '#8f2140', -w + 1, my, w * 2 - 2, 2); px(c, '#ff6b81', -w + 1, my + 2, w * 2 - 2, 2 + q); px(c, '#ffffff', -2, my, 4);
   }
 
+  // seeing stars: a thin little curl for each eye, turning slowly, rosy cheeks and a wobbly mouth
+  const turned = (g) => g[0].map((_, i) => g.map((r) => r[i]).reverse());
+  const CURL = [['.###.', '....#', '.##.#', '#...#', '.###.'].map((r) => [...r])];
+  while (CURL.length < 4) CURL.push(turned(CURL[CURL.length - 1]));
+  function dizzy(c, sp, key, f, y0) {
+    const ey = y0 + sp.eye - 1, ex = sp.ex || 5, turn = Math.floor(f.t * 6) % 4;
+    drawFace(c, sp, key, { eyes: 'none', mouth: 0 }, y0);
+    for (const s of [-1, 1]) CURL[s < 0 ? turn : 3 - turn].forEach((r, y) => r.forEach((v, x) => { if (v === '#') px(c, INK, (s < 0 ? -ex - 3 : ex - 2) + x, ey + y); }));
+    const by = key === 'frog' ? y0 + 7 : ey + 5;
+    for (const x of [-10, 7]) { px(c, '#ff7d97', x, by, 3, 2); px(c, '#ffc2cf', x, by); }
+    if (key === 'pig') { px(c, '#ff6b81', 0, ey + 7, 2, 2); return; }
+    if (key === 'penguin') { px(c, '#ff6b81', 0, ey + 6, 2, 2); return; }
+    const my = key === 'frog' ? y0 + 9 : ey + 6;
+    px(c, sp.pal.w, -4, my - 1, 8, 3); for (let i = -3; i < 3; i++) px(c, INK, i, my + (i + 3 >> 1) % 2); px(c, '#ff6b81', 1, my + 2, 2);
+  }
+
   function face(c, sp, key, f, y0) {
+    if (f.dizzy) return dizzy(c, sp, key, f, y0);
     drawFace(c, sp, key, f.wail ? { ...f, mouth: 0 } : f, y0);
     if (f.cry === undefined) return;
     brows(c, sp, key, y0);
@@ -88,9 +105,10 @@
   }
   function drawFace(c, sp, key, f, y0) {
     const ey = y0 + sp.eye, ex = sp.ex || 5, eyes = f.eyes;
-    if (key === 'frog') for (const s of [-1, 1]) { const x = s < 0 ? -ex - 2 : ex - 2; px(c, '#ffffff', x, ey - 1, 4, 4); }
+    if (key === 'frog' && eyes !== 'none') for (const s of [-1, 1]) { const x = s < 0 ? -ex - 2 : ex - 2; px(c, '#ffffff', x, ey - 1, 4, 4); }
     for (const s of [-1, 1]) {
       const x = s < 0 ? -ex - 1 : ex - 1;                 // two pixels wide, symmetric around the centre
+      if (eyes === 'none') continue;
       if (eyes === 'open' || eyes === 'angry' || eyes === 'wide') {
         px(c, INK, x, ey - (eyes === 'wide' ? 1 : 0), 2, eyes === 'wide' ? 4 : 3);
         px(c, '#ffffff', x, ey - (eyes === 'wide' ? 1 : 0));

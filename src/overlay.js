@@ -70,7 +70,7 @@ buddy.on('state', (s) => {
   if (s.mood && (!s.auto || !s.broad)) band.setMood(s.mood);
   else if (s.mood || s.sad) band.setMood(refineMood(s.mood || 'ballad', f.stats && f.stats.n > 5 ? f.energy : 0.5, s.sad, band.mood));
   const title = s.track ? [s.track.title, s.track.artist].filter(Boolean).join(' · ') : '';
-  if (title && title !== lastTitle) { lastTitle = title; votes = { m: null, n: 0 }; if (cap) cap.an.reset(); showTag('♪ ' + title); }
+  if (title && title !== lastTitle) { lastTitle = title; votes = { m: null, n: 0 }; if (cap) cap.an.reset(); if (!band.crash) band.plaster = false; showTag('♪ ' + title); }
 });
 function showTag(t) { $('tag').textContent = t; $('tag').classList.add('on'); clearTimeout(tagTimer); tagTimer = setTimeout(() => $('tag').classList.remove('on'), 6000); }
 
@@ -80,19 +80,25 @@ function locate() {
   const c = state.playing && state.clock, pos = c ? (Date.now() - c.start) / 1000 : 0;
   band.section = c && pos >= 0 && pos < c.end + 5 ? { pos, end: c.end, chorus: state.chorus } : null;
 }
-let last = 0, told = 0, dir = -1, side = -1;       // dir: 1 drives right, -1 left
+let last = 0, told = 0, mishap = '', dir = -1, side = -1;       // dir: 1 drives right, -1 left
 function face(d) { dir = d; canvas.style.transform = d < 0 ? 'scaleX(-1)' : ''; }
 function loop(t) {
   if (!visible) return;
   requestAnimationFrame(loop);
   if (t - last < 30) return;                 // ~30 fps is plenty for pixel art and easy on the CPU
-  locate(); band.frame((t - last) / 1000); last = t;
+  const dt = (t - last) / 1000; last = t; locate();
+  try { band.frame(dt); } catch (e) { console.log('frame failed: ' + e.stack); }        // one bad frame must not freeze the car
+  const r = band.rescue, sad = band.mood === 'sad';
+  const trouble = r && r.t < 3 ? (r.kind === 'petrol' ? '🚨 Xăng tới đây!' : '🚨 Bí bo bí bo!') : r && r.t < 5.5 ? (sad ? '🐤 Nín đi, có tớ đây...' : r.kind === 'petrol' ? '⛽ Đầy bình rồi, đi thôi!' : '🔨 Sửa xong, quẩy tiếp!') : band.empty ? '⛽ Hết xăng rồi!' : band.crash > 0.8 ? '😵‍💫 Ui da! Đang phê mà!' : '';
+  if (trouble !== mishap) { mishap = trouble; if (trouble) showTag(trouble); else $('tag').classList.remove('on'); }
   if (t - told > 250) { told = t; buddy.send('speed', band.speed); }
 }
 let leave;
 buddy.on('visible', (v) => {
   clearTimeout(leave); $('wrap').classList.toggle('in', v);
   if (v && !visible) { visible = true; last = performance.now(); requestAnimationFrame(loop); }
+  if (v && band.tow) band.returned();
+  band.tow = !v && (band.empty > 0 || band.crash > 0);           // stranded: something off screen pulls the car away
   face(v ? side : -side);                    // arrive from the screen edge, turn round to leave
   if (!v) leave = setTimeout(() => { visible = false; }, 1500);
 });

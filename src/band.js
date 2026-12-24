@@ -1,12 +1,12 @@
 // The band: moods, choreography, particles and the frame loop.
 (function (root) {
   const { INK, px, line, rows, disc, SPECIES, BODY, HAT, NECK, INST, face, sadEars, limb } = root.Sprites;
-  const Car = root.Car, { W, H, SILL } = Car;
+  const Car = root.Car, { W, H, SILL, EXT, HIT } = Car, Rescue = root.Rescue;
   const R = Math.round, PI = Math.PI, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
   // seats: x, feet y. The far row sits higher so every face stays visible; the penguin drives.
-  const SPOTS = { bear: [47, 42], bunny: [74, 42], frog: [101, 42], pig: [34, 56], cat: [61, 56], penguin: [88, 56] };
-  const KEYS = Object.keys(SPOTS);
+  const SPOTS = { bear: [49, 43], bunny: [76, 43], frog: [103, 43], pig: [34, 56], cat: [61, 56], penguin: [88, 56] };
+  const KEYS = Object.keys(SPOTS), SLEEP = 11;               // seconds of silence before everyone nods off
 
   // shirt: [main, front]; hats/necks: [name, colour, colour]
   const same = (v) => Object.fromEntries(KEYS.map((k) => [k, v]));
@@ -72,7 +72,7 @@
   const BW = 104, BH = 84, OX = 52, OY = 66;                 // work buffer, origin at the feet
   const tmp = mk(BW, BH), sil = mk(BW, BH), headBuf = mk(BW, BH);
   function part(out, fn) {                                   // draw a layer with an automatic 1px outline
-    tmp.clearRect(0, 0, BW, BH); tmp.save(); tmp.translate(OX, OY); fn(tmp); tmp.restore();
+    tmp.setTransform(1, 0, 0, 1, 0, 0); tmp.globalAlpha = 1; tmp.clearRect(0, 0, BW, BH); tmp.translate(OX, OY); fn(tmp); tmp.setTransform(1, 0, 0, 1, 0, 0);
     sil.globalCompositeOperation = 'copy'; sil.drawImage(tmp.canvas, 0, 0);
     sil.globalCompositeOperation = 'source-in'; sil.fillStyle = INK; sil.fillRect(0, 0, BW, BH);
     for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) out.drawImage(sil.canvas, x, y);
@@ -86,7 +86,7 @@
       this.speed = 0; this.dist = 0; this.mood = 'pop'; 
       this.t = 0; this.beat = 0; this.bpm = 110; this.on = 0; this.asleep = 0;
       this.f = { loud: false, silent: 99, vocal: 0, intensity: 0.5, bass: 0, mid: 0, high: 0, bpm: 0, conf: 0, phase: 0 };
-      this.kick = this.snare = this.hat = 0; this.vocal = 0; this.inten = 0.5; this.energy = 0.3; this.cry = 0; this.wail = 0; this.riseT = 0; this.section = null; this.eq = Array(8).fill(0);
+      this.kick = this.snare = this.hat = 0; this.vocal = 0; this.inten = 0.5; this.energy = 0.3; this.cry = 0; this.wail = 0; this.riseT = 0; this.section = null; this.drove = false; this.empty = 0; this.tow = false; this.crash = 0; this.hot = 9; this.rescue = null; this.plaster = false; this.cheer = 0; this.eq = Array(8).fill(0);
       this.quietVoc = 0; this.solo = null; this.drop = 0; this.lowT = 0; this.move = 0; this.fx = [];
       this.buddies = KEYS.map((k, i) => ({ key: k, i, mood: 'pop', swap: -1, blink: 2 + i * 0.7, hitL: 0, hitR: 0, strum: 0, fret: 0, hop: 0, puff: 0 }));
     }
@@ -96,6 +96,7 @@
       this.buddies.forEach((b, i) => { b.swap = i * 0.13; });
     }
     poke(x, y) {                                             // click a buddy: it hops and throws hearts
+      x -= EXT;
       const b = ['penguin', 'cat', 'pig', 'frog', 'bunny', 'bear'].map((k) => this.buddies.find((q) => q.key === k)).find((q) => { const [sx, sy] = SPOTS[q.key]; return y < SILL && Math.abs(sx - x) < 12 && y > sy - 26 && y <= sy; });
       if (!b) return null;
       b.hop = 1; for (let i = 0; i < 4; i++) this.emit('heart', SPOTS[b.key][0] - 8 + i * 5, SPOTS[b.key][1] - 28);
@@ -152,25 +153,64 @@
         b.blink -= dt; if (b.blink < -0.13) b.blink = 1.5 + Math.random() * 4;
         if (b.swap >= 0 && (b.swap -= dt) < 0) { b.mood = this.mood; b.puff = 1; b.hop = 0.8; b.swap = -1; }
       }
-      const rate = (0.6 + 7 * this.inten * this.inten * (0.25 + 0.75 * this.energy)) * this.on * (this.mood === 'xmas' ? 2 : 1);
+      const rate = (this.crash || this.empty ? 0 : 1) * (0.6 + 7 * this.inten * this.inten * (0.25 + 0.75 * this.energy)) * this.on * (this.mood === 'xmas' ? 2 : 1);
       if (Math.random() < rate * dt) {
         const k = M.fx[Math.floor(Math.random() * M.fx.length)], fall = 'snow petal leaf flower'.includes(k);
         this.emit(k, 10 + Math.random() * (W - 10), fall ? 2 + Math.random() * 8 : 22 + Math.random() * 14);
       }
-      if (this.asleep > 6 && Math.random() < dt * 0.7) this.emit('zz', SPOTS[KEYS[Math.floor(Math.random() * 3)]][0] + 8, 14);
+      if (this.asleep > SLEEP && Math.random() < dt * 0.7) this.emit('zz', SPOTS[KEYS[Math.floor(Math.random() * 3)]][0] + 8, 14);
       // the car: rolls with the music, parks when it stops
-      this.speed += ((this.on > 0.3 ? (16 + 50 * this.energy) * clamp(this.bpm / 110, 0.7, 1.4) : 0) - this.speed) * clamp(dt * 1.5);
+      this.speed += ((this.on > 0.3 && !(this.rescue && this.rescue.t < Rescue.FIX) ? (16 + 50 * this.energy) * clamp(this.bpm / 110, 0.7, 1.4) : 0) - this.speed) * clamp(dt * 1.5);
+      if (this.speed > 10) this.drove = true;
+      // the music stopped: the engine coughs, the car rolls to a halt, and the tank turns out to be empty
+      // ... unless it stopped in the middle of the best part: then nobody was watching the road
+      const sec = this.section, inChorus = sec && sec.chorus && sec.chorus.some(([x, y]) => sec.pos >= x && sec.pos < y), over = sec && sec.pos > sec.end - 4;
+      if (live) this.hot = !over && (inChorus || this.wail || this.drop > 0 || (f.lift || 0) > 1.6) ? 0 : this.hot + dt;
+      if (this.crash) {
+        const was = this.crash; this.crash += dt;
+        this.speed = this.crash < HIT ? 60 : 0;
+        if (was < HIT && this.crash >= HIT) { this.plaster = true; for (const b of this.buddies) b.hop = 0.8; for (let i = 0; i < 8; i++) { this.emit('star', 151, 50); const q = this.fx[this.fx.length - 1]; q.vx = (Math.random() - 0.7) * 90; q.vy = -30 - Math.random() * 30; } }
+        if (this.crash > HIT + 0.5 && Math.random() < dt * 2) this.emit('steam', 128 + Math.random() * 14, 40);
+        if (live && !this.rescue && this.crash > HIT + 0.3) this.rescue = { t: 0, kind: 'bump' };
+      } else if (this.drove && this.asleep > 0.6 && this.asleep < 1.2 && this.hot < 2.5) this.crash = dt;
+      this.cough = !this.crash && this.drove && this.asleep > 1.2 && this.asleep < 3;
+      if (this.cough && Math.random() < dt * 9) this.emit('soot', 4 - EXT, 69);
+      if (this.empty && Math.random() < dt * 1.6) this.emit('steam', 128 + Math.random() * 16, 44);
+      if (this.empty && live && !this.rescue) this.rescue = { t: 0, kind: 'petrol' };
+      this.help(dt);
+      this.empty = !this.crash && this.drove && (this.asleep > 3 || (this.rescue && this.rescue.kind === 'petrol' && this.rescue.t < Rescue.FIX)) ? this.empty + dt : 0;
       this.dist += this.speed * dt;
-      if (this.speed > 4 && Math.random() < dt * (1.5 + 3 * this.energy)) this.emit('smoke', 4, 69);
+      if (this.speed > 4 && Math.random() < dt * (1.5 + 3 * this.energy)) this.emit('smoke', 4 - EXT, 69);
       for (const p of this.fx) {
         p.a += dt;
         const fall = 'snow petal leaf flower'.includes(p.k);
         p.x -= this.speed * dt * 0.45;                       // everything loose is left behind in the wind
         if (fall) { p.y += (12 + p.c * 9) * dt; p.x += Math.sin(this.t * 2 + p.r) * 9 * dt; p.life = Math.max(p.life, 4); }
-        else { p.x += (p.vx + Math.sin(this.t * 4 + p.r) * 6) * dt; p.y += p.vy * dt; if (p.k === 'confetti' || p.k === 'spark') p.vy += 26 * dt; if (p.k === 'tear') p.vy += 95 * dt; }
+        else { p.x += (p.vx + Math.sin(this.t * 4 + p.r) * 6) * dt; p.y += p.vy * dt; if (p.k === 'confetti' || p.k === 'spark') p.vy += 26 * dt; if (p.k === 'tear') p.vy += 95 * dt; if (p.k === 'tissue') p.vy += 55 * dt; }
       }
-      this.fx = this.fx.filter((p) => p.a < p.life && p.y < Car.ROAD && p.x > -6);
+      this.fx = this.fx.filter((p) => p.a < p.life && p.y < Car.ROAD && p.x > -6 - EXT);
     }
+
+    // The music is back after a mishap: ten seconds with the rescue truck.
+    help(dt) {
+      this.cheer = Math.max(0, this.cheer - dt);
+      const r = this.rescue; if (!r) return;
+      if (this.asleep > 0.6) {                               // stopped again before the job was done: stay stranded
+        if (r.kind === 'petrol' && r.t < Rescue.FIX) this.asleep = 3.1;
+        this.rescue = null; return;
+      }
+      const was = r.t; r.t += dt; r.dist = (r.dist || 0) + dt * (r.t < 1.9 ? 70 : r.t < 3.5 ? 0 : this.speed + 20);
+      if (was < Rescue.FIX && r.t >= Rescue.FIX) {           // bonk (or glug): it runs again
+        const bump = r.kind === 'bump'; this.crash = 0; this.empty = 0; this.drove = false; this.hot = 9; this.cheer = 1.6;
+        for (const b of this.buddies) b.hop = 0.7 + (b.i % 3) * 0.1;
+        for (let i = 0; i < 9; i++) this.emit('smoke', bump ? 128 + i * 4 : 2 - EXT + i, bump ? 66 - (i % 3) * 9 : 69);
+        for (let i = 0; i < 6; i++) { this.emit('star', 134, 44); const q = this.fx[this.fx.length - 1]; q.vx = (Math.random() - 0.5) * 80; q.vy = -20 - Math.random() * 25; }
+      }
+      if (this.mood === 'sad' && r.t > 4 && r.t < 9 && Math.random() < dt * 1.6) { this.emit('tissue', Rescue.place({ ...r, beat: this.beat }) + 36, 50); const q = this.fx[this.fx.length - 1]; q.vx = (Math.random() - 0.4) * 60; q.vy = -52; q.life = 1.5; }
+      if (r.t > Rescue.LEN) this.rescue = null;
+    }
+    // towed off and brought back later: mended out of sight
+    returned() { this.crash = 0; this.empty = 0; this.drove = false; this.rescue = null; this.tow = false; this.hot = 9; this.asleep = 0; }
 
     // Crying builds up with the song: dry-eyed start, welling up in the verses, streams in the first chorus,
     // and the whole car wailing at the peak. Sets this.cry (0..1) and this.wail (seconds).
@@ -212,19 +252,26 @@
         case 'swing': { const sw = fr < 0.66 ? fr / 0.66 * 0.5 : 0.5 + (fr - 0.66) / 0.34 * 0.5; p.hy = 2.4 * Math.exp(-((sw * 2) % 1) * 4) * A; p.x = 2.5 * A * mir * Math.sin(PI * B / 2); p.tilt = 4 * A * alt * mir * Math.sin(PI * sw); break; }
         case 'hip': p.x = 4 * A * mir * Math.sin(PI * B); p.tilt = -4 * A * mir * Math.sin(PI * B); p.y = -2 * A * Math.abs(Math.sin(PI * B * 2)); break;
       }
+      if (this.crash > HIT && this.asleep < SLEEP) {                   // heads going round
+        const q = this.t * 3.4 + b.i; p.x = p.y = p.body = 0; p.hx = 1.6 * Math.cos(q); p.hy = 0.5 + Math.sin(q); p.tilt = 3 * Math.cos(q);
+      } else if (this.crash) p.tilt = -3;                              // brakes!
       p.hy += this.kick * (M.dance === 'sob' ? 0 : M.dance === 'sway' ? 0.35 : 0.3 + 0.8 * E) * on;                                    // react to the sound itself, not just the beat grid
       if (this.drop > 0) p.y -= 4 * Math.sin(PI * fr) * on;
       if (this.solo === b.key) p.y -= (M.dance === 'sway' || M.dance === 'sob' ? 0 : 2.5 * E) * Math.abs(Math.sin(PI * B));
       if (b.key === 'penguin') { p.x *= 0.4; p.y *= 0.4; }                // eyes on the road
       p.y -= 6 * Math.sin(PI * b.hop);
-      p.y += (1 - on) * 0; p.hy += (1 - on) * (this.asleep > 6 ? 2 + Math.sin(this.t * 1.6 + b.i) : 0.6 + 0.6 * Math.sin(this.t * 2 + b.i));
+      p.y += (1 - on) * 0; p.hy += (1 - on) * (this.asleep > SLEEP ? 2 + Math.sin(this.t * 1.6 + b.i) : 0.6 + 0.6 * Math.sin(this.t * 2 + b.i));
       for (const k in p) if (k !== 'sway') p[k] = R(p[k]);
       return p;
     }
 
     expression(b) {
       const M = MOODS[b.mood], sings = M.inst[b.key] === 'mic';
-      if (this.asleep > 6) return { eyes: 'sleep', mouth: 0 };
+      if (this.asleep > SLEEP) return { eyes: 'sleep', mouth: 0 };
+      if (this.crash) return this.crash < HIT ? { eyes: 'wide', mouth: 4 } : { dizzy: true, t: this.t + b.i * 0.3 };
+      if (this.cheer && b.mood !== 'sad') return { eyes: 'happy', mouth: 3 };
+      if (this.rescue && this.empty) return { eyes: 'open', mouth: this.rescue.t > 1.9 ? 2 : 0 };
+      if (this.cough || (this.empty && this.empty < 4)) return { eyes: b.blink < 0 ? 'sleep' : 'wide', mouth: this.empty && this.empty < 1.5 ? 2 : 0 };
       if (b.mood === 'sad' && this.on > 0.3) {
         const wail = this.wail > b.i * 0.12, closed = wail || this.cry > 0.5 || (Math.floor(this.beat / 6 + b.i * 1.3) % 3 === 0);
         const sing = M.inst[b.key] === 'mic' && this.vocal > 0.25 ? 1 + R(2 * clamp((this.vocal - 0.25) / 0.6)) : 0;
@@ -246,11 +293,12 @@
     buddy(g, b) {
       const M = MOODS[b.mood], sp = SPECIES[b.key], [sx, sy] = SPOTS[b.key], p = this.pose(b), name = M.inst[b.key], I = INST[name];
       const [main, front] = M.shirt[b.key], hh = sp.head.length;
-      const a = { strum: b.strum, hitL: b.hitL, hitR: b.hitR, kick: this.kick, fret: b.fret, beat: this.beat, t: this.t, on: this.on, i: b.i, energy: this.energy, sway: p.sway, drop: this.drop > 0,
+      const a = { strum: b.strum, hitL: b.hitL, hitR: b.hitR, kick: this.kick, fret: b.fret, beat: this.beat, t: this.t, on: this.crash > HIT ? 0 : this.on, i: b.i, energy: this.energy, sway: p.sway, drop: this.drop > 0,
         bow: R(4 * Math.sin(this.beat * PI) * this.on), col: name === 'acoustic' ? '#e0a05a' : M.col, glow: M.glow };
       const x0 = sx - OX + p.x, y0 = sy - OY + p.y;
       const L = mk2(); L.clearRect(0, 0, BW, BH);
-      part(L, (c) => { c.translate(0, p.body); rows(c, BODY, { a: main, e: front, d: shade(main) }, -7, -10, true); });
+      part(L, (c) => { c.translate(0, p.body); rows(c, BODY, { a: main, e: front, d: shade(main) }, -7, -10, true);
+        if (sy < SILL) px(c, shade(main), -6, -2, 12, 9); });   // far row: enough lap to stay in the seat when they bounce
       if (M.neck && M.neck[b.key]) { const [n, k1, k2] = M.neck[b.key]; part(L, (c) => { c.translate(0, p.body); NECK[n](c, k1, k2); }); }
       // head: composed upright, then sheared row by row so the pixels stay crisp when it tilts
       headBuf.clearRect(0, 0, BW, BH);
@@ -258,13 +306,19 @@
       if (b.mood === 'sad' && b.key === 'bunny') part(headBuf, (c) => sadEars(c, top));
       part(headBuf, (c) => { rows(c, (b.mood === 'sad' && sp.sadHead) || sp.head, sp.pal, -11, top, true); face(c, sp, b.key, this.expression(b), top);
         const ht = b.key === 'frog' ? top : ft;
-        for (const [n, k1, k2] of hats) HAT[n](c, n === 'wig' || n === 'khan' || n === 'bandana' ? ft + (b.key === 'frog' ? 3 : 0) : ht, ey, k1, k2); });
+        if (this.empty && this.empty < 5) { const q = R(this.empty * 5) % 6; px(c, '#5db8ff', 10, top + 4 + q, 2, 3); px(c, '#e3f4ff', 10, top + 4 + q); }     // a drop of sweat
+        for (const [n, k1, k2] of hats) if (!(this.crash > HIT && (n === 'shades' || n === 'visor' || n === 'round'))) HAT[n](c, n === 'wig' || n === 'khan' || n === 'bandana' ? ft + (b.key === 'frog' ? 3 : 0) : ht, ey, k1, k2); });
       const pivot = OY - 9;
       for (let y = 0; y < pivot + 3; y++) L.drawImage(headBuf.canvas, 0, y, BW, 1, p.hx + R(p.tilt * (pivot - y) / 20), y + p.hy + p.body, BW, 1);
       part(L, (c) => { c.translate(0, p.body); I.draw(c, a); });
       const h = I.hands(a);
       part(L, (c) => { c.translate(0, p.body); limb(c, -7, -8, h[0], h[1], main, sp.fur); limb(c, 7, -8, h[2], h[3], main, sp.fur); });
       g.drawImage(L.canvas, x0, y0);
+      if (this.crash > HIT + 0.25 && this.asleep < SLEEP) for (let i = 0; i < 3; i++) {
+        const q = this.t * 4 + i * 2.094 + b.i, x = sx + p.hx + R(11 * Math.cos(q)), y = sy - 11 - hh + sp.top + R(3 * Math.sin(q));
+        if (i === 2 && b.i % 2) { px(g, INK, x - 2, y - 1, 5, 4); px(g, '#7bdff2', x - 1, y, 3, 2); px(g, '#ffffff', x, y - (this.t * 8 & 1), 2); px(g, '#ff8c42', x + 2, y); }
+        else { px(g, INK, x - 2, y - 1, 5, 3); px(g, INK, x - 1, y - 2, 3, 5); px(g, '#ffe14d', x - 1, y, 3); px(g, '#ffe14d', x, y - 1, 1, 3); }
+      }
       if (b.puff > 0) { const r = 1 - b.puff; for (let i = 0; i < 8; i++) { const q = i * PI / 4; disc(g, i % 2 ? '#ffffff' : M.glow, sx + R(Math.cos(q) * (6 + 16 * r)), sy - 15 + R(Math.sin(q) * (6 + 14 * r)), Math.max(0, R(4 * b.puff))); } }
     }
 
@@ -285,7 +339,9 @@
         case 'flower': px(g, '#ff5d8f', x - 1, y, 3); px(g, '#ff5d8f', x, y - 1, 1, 3); px(g, '#ffe14d', x, y); break;
         case 'snow': px(g, '#ffffff', x, y, p.c > 0.6 ? 2 : 1, p.c > 0.6 ? 2 : 1); break;
         case 'lantern': px(g, '#ffb02e', x, y, 5, 5); px(g, '#fff0b0', x + 1, y + 2, 3, 3); px(g, '#d62839', x, y - 1, 5); break;
+        case 'soot': g.globalAlpha *= 0.85; disc(g, '#4a4358', x, y, 1 + R(p.a * 1.8)); break;
         case 'smoke': g.globalAlpha *= 0.7; disc(g, '#e8e6f2', x, y, 1 + R(p.a * 1.4)); break;
+        case 'tissue': px(g, INK, x - 1, y - 1, 6, 5); px(g, '#ffffff', x, y, 4, 3); px(g, '#d5e3f2', x, y + (p.a * 6 & 1), 4); break;
         case 'tear': px(g, '#5db8ff', x, y, 2, 2); px(g, '#e3f4ff', x, y); break;
         case 'broken': rows(g, ['kk..kk', 'kkk.kk', 'kk.kkk', '.kk.k.', '..k...'], { k: '#8a9ac8' }, x, y); break;
         case 'steam': px(g, '#ffffff', x + Math.sin(p.a * 4) * 2, y, 2, 2); break;
@@ -298,30 +354,45 @@
       this.step(Math.min(dt, 0.1));
       const g = this.g, m = this.mood, c = this.layer || (this.layer = mk(W, H)), t = this.paint || (this.paint = mk(W, H)), k = this.edge || (this.edge = mk(W, H));
       const s = { t: this.t, beat: this.beat, kick: this.kick, eq: this.eq, on: this.on, energy: this.energy, cry: this.cry };
-      const outlined = (fn) => {                             // whole-car version of part()
-        t.clearRect(0, 0, W, H); fn(t);
+      const outlined = (fn, to = c) => {                             // whole-car version of part()
+        t.setTransform(1, 0, 0, 1, 0, 0); t.clearRect(0, 0, W, H); t.translate(EXT, 0); fn(t);
         k.globalCompositeOperation = 'copy'; k.drawImage(t.canvas, 0, 0); k.globalCompositeOperation = 'source-in'; k.fillStyle = INK; k.fillRect(0, 0, W, H);
-        for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) c.drawImage(k.canvas, x, y);
-        c.drawImage(t.canvas, 0, 0);
+        for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) to.drawImage(k.canvas, x - EXT, y);
+        to.drawImage(t.canvas, -EXT, 0);
       };
-      g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, H); c.clearRect(0, 0, W, H);
+      g.imageSmoothingEnabled = c.imageSmoothingEnabled = false;
+      for (const q of [g, c]) { q.setTransform(1, 0, 0, 1, 0, 0); q.globalAlpha = 1; q.clearRect(0, 0, W, H); q.translate(EXT, 0); }
       if (m === 'sad') Car.cloud(g, s);
       Car.road(g, this.dist);
-      outlined((q) => Car.back(q, m)); outlined((q) => Car.boot(q, m, s));
-      for (const b of this.buddies) this.buddy(c, b);
-      outlined((q) => Car.front(q, m, s)); outlined((q) => Car.glass(q));
+      outlined((q) => { Car.back(q, m); if (this.crash > HIT) Car.bay(q, this.crash - HIT); }); outlined((q) => Car.boot(q, m, s));
+      const far = this.buddies.filter((b) => SPOTS[b.key][1] < SILL), near = this.buddies.filter((b) => !far.includes(b));
+      for (const b of far) this.buddy(c, b);
+      outlined((q) => Car.bench(q, m));
+      for (const b of near) this.buddy(c, b);
+      outlined((q) => Car.front(q, m, s)); if (this.plaster) outlined((q) => Car.plaster(q)); outlined((q) => Car.glass(q)); if (this.crash > HIT) outlined((q) => Car.lid(q, m, this.crash - HIT));
       // suspension: the body rides up and down on the beat; low-riders rock nose to tail
       const E = this.energy * this.on, fr = this.beat % 1, low = m === 'hiphop' ? 3.2 : m === 'rock' || m === 'edm' ? 1.6 : 0.8;
       const rise = R(-1.6 * E * Math.abs(Math.sin(PI * fr)) + 1.2 * this.kick * E + (this.speed > 2 && (this.dist / 23 | 0) % 5 === 0 ? 1 : 0));
       const tilt = low * E * Math.sin(PI * this.beat) * Math.exp(-fr * 1.2);
-      Car.lights(g, m, s);
+      const q = this.crash - HIT, bump = this.crash ? (q < 0 ? R(2 * this.crash / HIT) : R(-1.5 + 3.5 * Math.exp(-7 * q) * Math.cos(q * 16))) : 0;
+      const squash = q > 0 && q < 0.5 && this.crash ? Math.max(0, 0.14 * Math.exp(-5 * q) * Math.cos(q * 18)) : 0;       // rubber car
+      if (this.crash) Car.pole(g, this.crash, !this.rescue);
+      g.translate(bump, 0); Car.lights(g, m, s); g.translate(-bump, 0);
+      const jerk = this.cough ? R(Math.sin(this.t * 34) * Math.max(0, Math.sin(this.t * 7)) * 1.6) : 0;
       for (let x = 0, w; x < W; x += w) {                    // sheared in vertical strips, so pixels stay whole
         const o = R(tilt * (x - W / 2) / 60); w = 1; while (x + w < W && R(tilt * (x + w - W / 2) / 60) === o) w++;
-        g.drawImage(c.canvas, x, 0, w, H, x, rise + o - 1, w, H);
+        if (!squash) g.drawImage(c.canvas, x, 0, w, H, x + jerk + bump - EXT, rise + o - 1, w, H);
       }
-      Car.wheels(g, m, this.dist / 6);
+      if (squash) { const w = R(W * (1 - squash)), h = R(H * (1 + squash * 0.7)); g.drawImage(c.canvas, 0, 0, W, H, bump - EXT + W - w, 72 - R(72 * h / H), w, h); }
+      g.translate(bump, 0); Car.wheels(g, m, this.dist / 6, squash ? (x) => R((x + EXT) * (1 - squash) + W * squash) - EXT : undefined); g.translate(-bump, 0);
       if (m === 'sad') Car.rain(g, s);
+      if (this.rescue) {
+        const r = { ...this.rescue, mood: this.mood, beat: this.beat, energy: this.energy, time: this.t }, x = R(Rescue.place(r));
+        g.globalAlpha = 0.3; px(g, '#000000', x - 1, 82, 48, 2); g.globalAlpha = 1;
+        outlined((q) => Rescue.chick(q, r, x), g); outlined((q) => Rescue.truck(q, r, x), g);
+      }
       for (const p of this.fx) this.particle(p);
+      if (this.tow) Car.rope(g); else if (this.empty) Car.noPetrol(g, 1, this.rescue ? clamp((this.rescue.t - 1.9) / 1.1) : 0);
     }
   }
   let layer; const mk2 = () => layer || (layer = mk(BW, BH));

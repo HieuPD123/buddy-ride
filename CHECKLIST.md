@@ -11,6 +11,15 @@ Dấu ⭐ là ý của chủ dự án. Còn lại là gợi ý, thích thì gi�
 - [ ] Kiểm tra chỗ trống phía trên xe: đứng lên có bị cắt đầu, che mất tên bài không
 - [ ] Trang `test/sheet.html` xem được từng xe ở cả 3 mức
 
+## Đã xong ở bản 1.2
+
+- [x] ⭐ Xe vẽ đúng phối cảnh nhìn chéo từ trên xuống: capô, cốp, mép xe bên khuất, băng ghế
+- [x] ⭐ Đầu xe dài hơn
+- [x] ⭐ Hết nhạc thì xe dừng, hiện hết xăng
+- [x] ⭐ Tắt nhạc giữa cao trào thì tông cột điện, nắp capô bật, mắt quay vòng
+- [x] ⭐ Xe cứu hộ tới sửa, quẩy cùng 10 giây, có bản nhạc buồn và bản chở xăng
+- [x] ⭐ Nhận ra "I Really Want to Stay at Your House" là nhạc buồn
+
 ## 1. Từng xe
 
 ### 🎸 Rock / Metal

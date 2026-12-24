@@ -59,6 +59,9 @@ for (const [t, w] of [['Buồn Của Anh', true], ['Someone Like You', false], [
   for (let t = 0; t < 100; t += 1 / 60) { const quiet = t < 12, on = t % 5 < 3.6 ? 1 : 0.12, g = (quiet ? 0.3 : t > 70 && t < 95 ? 1.78 : 1) * on * 0.01, s = Float32Array.from({ length: N / 2 }, (_, i) => (i > 10 && i < 120 ? g * (0.8 + 0.4 * Math.random()) : 0));
     const f = an.process(t, s, side); if (t < 40) intro = Math.max(intro, f.lift); else if (t < 70) verse = Math.max(verse, f.lift); else if (t > 74 && t < 90) chorus = Math.max(chorus, f.lift); }
   ok(intro < 2.3 && verse < 2.3 && chorus > 2.6, `lift: start ${intro.toFixed(1)}, verses ${verse.toFixed(1)}, chorus ${chorus.toFixed(1)} dB`); }
+ok(G.isKnownSad('ROSA WALTON x HALLIE COGGINS - I REALLY WANT TO STAY AT YOUR HOUSE (LYRIC) AMV') && !G.isKnownSad('Stay'), 'known sad songs');
+ok(G.fromText('I Really Want to Stay at Your House', '') === null && G.fromText('Deep House Mix 2026', '') === 'edm', '"house" alone is not house music');
+ok(G.cleanTitle('A x B - Some Song (LYRIC) AMV FOO BAR', 2) === 'A x B - Some Song' && G.cleanTitle('[Vietsub + Lyrics] Some Song') === 'Some Song', 'cleanTitle drops uploader notes');
 ok(G.isBroad('rock', 'Alternative') && !G.isBroad('rock', 'Metal') && !G.isBroad('jazz', 'Jazz'), 'broad genres');
 ok(G.cleanTitle('SƠN TÙNG M-TP | LẠC TRÔI | OFFICIAL MUSIC VIDEO') === 'SƠN TÙNG M-TP', 'cleanTitle keeps first part');
 (async () => {

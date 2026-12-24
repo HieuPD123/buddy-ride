@@ -1,8 +1,8 @@
 // The open-top car: paint and decorations per mood. Side view, driving to the right.
 (function (root) {
   const { INK, px, line, disc, rows } = root.Sprites;
-  const W = 146, H = 84, ROAD = 80, SILL = 50, R = Math.round;
-  const WHEELS = [35, 113], AXLE = 72;
+  const EXT = 11, FWD = 11, W = 156 + EXT + FWD, H = 84, ROAD = 80, SILL = 50, R = Math.round;
+  const WHEELS = [28, 113 + FWD - 1], AXLE = 72;
   // paint: a body, b lower half, t trim, rim: wheel colour
   const PAINT = {
     pop: { a: '#ff6fa3', b: '#e04c86', t: '#ffffff', rim: '#ffe14d' },
@@ -18,6 +18,7 @@
     xmas: { a: '#d62f36', b: '#a81f28', t: '#ffffff', rim: '#ffffff' },
   };
   PAINT.sad = { a: '#3a3843', b: '#24222b', t: '#7f8aa8', rim: '#aeb7cc' };
+  const SEAT = { pop: '#fff0f6', rock: '#8a1c28', edm: '#6a45d8', hiphop: '#efe4ff', chill: '#c98f6b', ballad: '#ffffff', jazz: '#d9a066', classical: '#a02c40', tropical: '#ffd9a0', viet: '#d19a5c', xmas: '#fff3e0', sad: '#666e90' };
   const heart = (c, k, x, y) => { px(c, k, x, y, 2, 2); px(c, k, x + 3, y, 2, 2); px(c, k, x, y + 1, 5, 2); px(c, k, x + 1, y + 3, 3); px(c, k, x + 2, y + 4); };
   const flower = (c, k, m, x, y) => { px(c, k, x + 1, y, 2, 6); px(c, k, x - 1, y + 2, 6, 2); px(c, m, x + 1, y + 2, 2, 2); };
   const star = (c, k, x, y) => { px(c, k, x + 2, y, 1, 5); px(c, k, x, y + 2, 5); px(c, k, x + 1, y + 1, 3, 3); };
@@ -48,13 +49,13 @@
   // paintwork on the side of the car
   const SIDE = {
     pop: (c) => { heart(c, '#ffffff', 56, 58); star(c, '#ffe14d', 80, 58); heart(c, '#ffd0de', 90, 61); },
-    rock: (c) => { for (let i = 0; i < 9; i++) { const l = 26 - Math.abs(i - 4) * 2 - (i % 3) * 6; px(c, '#e5383b', 132 - l, 55 + i, l); px(c, '#ff9f1c', 132 - R(l * 0.7), 55 + i, R(l * 0.7)); px(c, '#ffe14d', 132 - R(l * 0.35), 55 + i, R(l * 0.35)); } rows(c, ['.www.', 'wkwkw', 'wwwww', '.www.', '.w.w.'], { w: '#fff', k: INK }, 70, 58); },
+    rock: (c) => { for (let i = 0; i < 9; i++) { const l = 26 - Math.abs(i - 4) * 2 - (i % 3) * 6; px(c, '#e5383b', 132 + FWD - l, 55 + i, l); px(c, '#ff9f1c', 132 + FWD - R(l * 0.7), 55 + i, R(l * 0.7)); px(c, '#ffe14d', 132 + FWD - R(l * 0.35), 55 + i, R(l * 0.35)); } rows(c, ['.www.', 'wkwkw', 'wwwww', '.www.', '.w.w.'], { w: '#fff', k: INK }, 70, 58); },
     edm: (c, s) => { for (let i = 0; i < 16; i++) { const h = 1 + R(8 * s.eq[i >> 1]); px(c, i % 2 ? '#ff3cac' : '#39ff14', 50 + i * 3, 66 - h, 2, h); } },
     hiphop: (c, s) => { for (const [x, w] of [[60, 5], [68, 3], [76, 5], [84, 3]]) { px(c, '#ffd23f', x, 60, w, 1); px(c, '#ffd23f', x, 64, w, 1); } star(c, '#ffd23f', 92, 59); star(c, '#ffd23f', 50, 59); },
-    chill: (c) => { px(c, '#d98a94', 9, 61, 126, 1); disc(c, '#ffffff', 72, 57, 3, 2); disc(c, '#ffffff', 77, 57, 4, 2); },
+    chill: (c) => { px(c, '#d98a94', 9 - EXT, 61, 126 + EXT + FWD, 1); disc(c, '#ffffff', 72, 57, 3, 2); disc(c, '#ffffff', 77, 57, 4, 2); },
     ballad: (c) => { heart(c, '#ff8fb8', 66, 57); heart(c, '#ffffff', 74, 60); heart(c, '#ffd0de', 58, 60); },
     jazz: (c) => { px(c, '#f2c14e', 48, 61, 52); px(c, '#ffe9ad', 73, 56, 1, 7); px(c, '#ffe9ad', 70, 62, 4, 3); px(c, '#ffe9ad', 73, 56, 4, 1); },
-    classical: (c) => { px(c, '#ffd23f', 12, 60, 122); px(c, '#ffd23f', 12, 63, 122); disc(c, '#ffd23f', 74, 61, 4); disc(c, '#1f1b2b', 74, 61, 2); },
+    classical: (c) => { px(c, '#ffd23f', 10 - EXT, 60, 124 + EXT + FWD); px(c, '#ffd23f', 10 - EXT, 63, 124 + EXT + FWD); disc(c, '#ffd23f', 74, 61, 4); disc(c, '#1f1b2b', 74, 61, 2); },
     tropical: (c) => { flower(c, '#ff5d8f', '#ffe14d', 56, 54); flower(c, '#ffffff', '#ff8c42', 74, 53); flower(c, '#ff8c42', '#ffe14d', 90, 54); },
     viet: (c) => { for (const x of [58, 74, 90]) { px(c, '#ff9ecb', x, 60, 2, 4); px(c, '#ff9ecb', x + 5, 60, 2, 4); px(c, '#ffc2d9', x + 2, 58, 3, 6); px(c, '#ffffff', x + 3, 59, 1, 3); } },
     xmas: (c, s) => { for (let x = 28; x < 112; x += 6) { const y = 53 + (x % 12 ? 2 : 0); px(c, '#1f7a4d', x, y - 1, 6); px(c, (x / 6 + Math.floor(s.beat)) % 2 ? ['#ffe14d', '#7bdff2', '#5cd6a0'][(x / 6) % 3 | 0] : '#ffffff', x + 2, y, 2, 2); } disc(c, '#1f7a4d', 73, 63, 4); disc(c, '#a81f28', 73, 63, 2); px(c, '#ffe14d', 72, 66, 3, 2); },
@@ -73,45 +74,125 @@
     for (const [x, y, r] of [[47, 3, 4], [63, 2, 5], [81, 3, 5], [97, 3, 4]]) disc(c, hi, x + sway, y, r + 2, 2);
   }
 
-  function back(c, mood) {                                    // interior seen behind the passengers
-    const p = PAINT[mood];
-    px(c, INK, 26, 44, 88, 10); px(c, p.b, 27, 45, 86, 9);
-    line(c, '#dfe9ff', 118, 51, 112, 33, 2);                  // windscreen frame, far side
+  // Oblique view from slightly above and ahead: a point on the far side sits DX right of and DY above the near one.
+  const DX = 6, DY = 13, far = (k) => Math.round(DX * k / DY);
+  const mix = (h, t, q) => '#' + [1, 3, 5].map((i) => R(parseInt(h.slice(i, i + 2), 16) * (1 - q) + t * q).toString(16).padStart(2, '0')).join('');
+  const nose = (y) => (y < 54 ? 123 + (y - SILL) * 5 : y < 57 ? 142 + (y - 54) * 2 : y > 69 ? 147 : 148);        // where the front ends on row y
+  const bonnetY = (x) => { let y = SILL; while (y < 57 && nose(y) <= x) y++; return y; };
+  const bootY = (x) => (x > 9 - EXT ? SILL : 60 - EXT - x);
+  function back(c, mood) {                                    // everything behind the passengers: far wall, dashboard, lids
+    const p = PAINT[mood], top = mix(p.a, 255, 0.22), edge = mix(p.a, 255, 0.45);
+    px(c, p.b, 24 + DX, 38, 96, 14); px(c, p.t, 23 + DX, 37, 96, 2); px(c, 'rgba(0,0,0,.3)', 24 + DX, 39, 95, 13);
+    for (let k = DY; k >= 0; k--) {                           // from the far edge to the near one
+      const o = far(k), shine = k === DY ? edge : k === 6 ? mix(p.a, 255, 0.34) : top;
+      for (let x = 7 - EXT; x < 25; x++) px(c, x === 13 - EXT && k > 1 && k < DY ? mix(p.a, 0, 0.12) : shine, x + o, bootY(x) - k, 1, 2);
+      px(c, mix(p.b, 0, 0.18), 136 + o, 57 - k, 1, 13);       // the nose, facing forward
+      if (k > 2 && k < 11) { px(c, INK, 136 + o, 60 - k, 1, 5); if (k % 2) px(c, '#cfd6ea', 136 + o, 60 - k, 1, 5); }
+      if (k > 10) px(c, '#fff6c8', 136 + o, 58 - k, 1, 6);
+      px(c, '#aab3cc', 139 + FWD + o, 67 - k, 3, 3);                // bumper wraps round to the far side
+      for (let x = 118; x < 137 + FWD; x++) px(c, shine, x + o, bonnetY(x) - k, 1, 2);
+    }
+    // the far edge is one straight line from the tail, behind everybody, to the nose
+    px(c, p.t, 8 - EXT + DX, SILL - DY, 110 + EXT, 2);
+    for (let k = DY; k >= 0; k--) { px(c, SEAT[mood], 24 + far(k), SILL - 1 - k, 7, 3); px(c, 'rgba(0,0,0,.22)', 29 + far(k), SILL - 1 - k, 2, 3); }      // back of the rear seat
+    px(c, '#4a4358', 112 + DX, 39, 5, 12); px(c, '#4a4358', 112, 45, 8, 7); px(c, '#6b6480', 112 + DX, 39, 5, 2);
+    line(c, '#dfe9ff', 123 + DX, 38, 117 + DX, 21, 2);        // windscreen, far pillar
   }
-  function boot(c, mood, s) { BOOT[mood](c, s); }
+  // The car is seen slightly from above, so its far side sits higher. The bench of the far row covers their laps.
+  function bench(c, mood) {
+    const k = SEAT[mood];
+    px(c, k, 31, 41, 82, 11); px(c, 'rgba(255,255,255,.35)', 33, 41, 78, 1); px(c, 'rgba(0,0,0,.18)', 33, 45, 78, 7);
+    for (const x of [60, 87]) px(c, 'rgba(0,0,0,.25)', x, 41, 1, 11);
+  }
+  function boot(c, mood, s) { c.save(); c.translate(-8, -5); BOOT[mood](c, s); c.restore(); }      // standing in the middle of the lid
   function front(c, mood, s) {
     const p = PAINT[mood];
     for (let y = SILL; y < 72; y++) {                         // silhouette: boot, doors, sloping bonnet
-      const l = y < 53 ? 10 - (y - SILL) : y > 69 ? 8 : 7, r = y < 54 ? 118 + (y - SILL) * 3 : y < 57 ? 131 + (y - 54) * 2 : y > 69 ? 136 : 137;
+      const l = (y < 53 ? 10 - (y - SILL) : y > 69 ? 8 : 7) - EXT, r = nose(y);
       px(c, y < 61 ? p.a : p.b, l, y, r - l);
     }
     SIDE[mood](c, s);
     px(c, p.t, 24, SILL, 94, 2);                              // sill
     for (const x of [48, 74.5, 101]) px(c, 'rgba(0,0,0,.22)', x, 53, 1, 16);
     for (const x of [52, 79]) px(c, p.t, x, 55, 4, 1);
-    px(c, '#cfd6ea', 2, 67, 12, 3); px(c, '#cfd6ea', 130, 67, 12, 3);        // bumpers
-    px(c, s.on > 0.3 && s.beat % 1 < 0.3 ? '#ff8a8c' : '#c1121f', 7, 57, 3, 5);
-    px(c, '#fff6c8', 133, 58, 4, 6); px(c, '#ffe27a', 133, 58, 1, 6);
+    px(c, '#cfd6ea', 2 - EXT, 67, 12, 3); px(c, '#cfd6ea', 130 + FWD, 67, 12, 3);        // bumpers
+    px(c, s.on > 0.3 && s.beat % 1 < 0.3 ? '#ff8a8c' : '#c1121f', 7 - EXT, 57, 3, 5);
+    px(c, '#fff6c8', 133 + FWD, 58, 4, 6); px(c, '#ffe27a', 133 + FWD, 58, 1, 6);
     for (const x of WHEELS) { disc(c, INK, x, AXLE, 10); }
   }
-  function glass(c) { line(c, '#ffffff', 122, 51, 115, 33, 2); px(c, '#ffffff', 112, 32, 5, 2); }
+  function glass(c) { line(c, '#ffffff', 123, 51, 117, 34, 2); line(c, '#ffffff', 117, 34, 117 + DX, 21, 2); line(c, '#cfd6ea', 124, 51, 123 + DX, 38, 1); }
   function lights(c, mood, s) {                               // glow layers, drawn without an outline
     c.globalAlpha = (0.16 + 0.3 * s.kick) * s.on; c.fillStyle = '#fff3a0';
-    c.beginPath(); c.moveTo(138, 58); c.lineTo(W, 54); c.lineTo(W, 74); c.lineTo(138, 64); c.fill();
+    c.beginPath(); c.moveTo(138 + FWD, 58); c.lineTo(143 + FWD, 45); c.lineTo(156 + FWD, 43); c.lineTo(156 + FWD, 74); c.lineTo(138 + FWD, 64); c.fill();
+    c.globalAlpha = 0.28; for (let k = 0; k < 10; k++) px(c, '#000000', 14 - EXT + far(k), ROAD - 1 - k, 122 + EXT + FWD);      // shadow under the car
     if (mood === 'edm') { c.globalAlpha = (0.35 + 0.6 * s.kick) * s.on; px(c, ['#00e5ff', '#ff3cac', '#39ff14'][Math.floor(s.beat) % 3], 14, 77, 118, 3); }
     c.globalAlpha = 1;
   }
-  function wheels(c, mood, turn) {
+  function wheels(c, mood, turn, place = (x) => x) {
     const p = PAINT[mood];
-    for (const x of WHEELS) {
+    for (const x of WHEELS.map(place)) {
       disc(c, INK, x, AXLE, 8); disc(c, '#4a4358', x, AXLE, 6); disc(c, p.rim, x, AXLE, 4);
       for (let i = 0; i < 3; i++) { const a = turn + i * 2.094; px(c, INK, x + R(Math.cos(a) * 3), AXLE + R(Math.sin(a) * 3)); px(c, INK, x + R(Math.cos(a) * 2), AXLE + R(Math.sin(a) * 2)); }
       px(c, INK, x, AXLE);
     }
   }
-  function road(c, dist) {
-    px(c, INK, 3, ROAD, W - 6, 4); px(c, '#5a5470', 4, ROAD, W - 8, 1);
-    for (let i = -1; i < 11; i++) { const x = ((i * 16 - dist) % 176 + 176) % 176 - 16, a = Math.max(6, x), b = Math.min(W - 6, x + 8); if (b > a) px(c, '#ffe9ad', a, ROAD + 2, b - a); }
+  function road(c, dist) {                                    // a slab of asphalt seen from the same angle as the car
+    for (let k = DY; k >= 0; k--) { px(c, INK, 1 - EXT + far(k), ROAD - k, W - 8); px(c, k === DY ? '#8a84a3' : k > 9 ? '#625c7a' : '#575170', 2 - EXT + far(k), ROAD - k, W - 10); }
+    px(c, INK, 1 - EXT + DX, ROAD - DY - 1, W - 8); px(c, INK, 1 - EXT, ROAD, W - 8, 4); px(c, '#3d3752', 2 - EXT, ROAD + 1, W - 10, 2);
+    for (let i = 0; i < 13; i++) {
+      const x = ((i * 16 - dist) % 208 + 208) % 208 - 16 - EXT;
+      for (let k = 1; k < 3; k++) { const l = Math.max(3 - EXT, x), r = Math.min(W - 9 - EXT, x + 9); if (r > l) px(c, '#ffe9ad', l + far(k), ROAD - k, r - l); }
+    }
   }
-  root.Car = { W, H, ROAD, SILL, rain, cloud, back, boot, front, glass, lights, wheels, road };
+  // out of petrol: a sign over the bonnet, with a needle twitching on empty
+  function noPetrol(c, t, fill = 0) {                         // fill 0..1: the can is being emptied into the tank
+    c.save(); c.translate(FWD, 0);
+    const up = Math.min(1, t * 4), y = 2 + R((1 - up) * 6), blink = t % 1 < 0.6;
+    px(c, INK, 131, y, 23, 20); px(c, INK, 130, y + 1, 25, 18); px(c, '#fff8e8', 132, y + 1, 21, 18); px(c, '#fff8e8', 131, y + 2, 23, 16);
+    px(c, INK, 133, y + 20, 5); px(c, INK, 133, y + 21, 3); px(c, '#fff8e8', 134, y + 18, 3, 2);
+    const k = fill ? '#2d9d62' : blink ? '#e5383b' : '#f0a3a5';
+    px(c, k, 136, y + 4, 8, 12); px(c, '#fff8e8', 138, y + 6, 4, 3); px(c, k, 135, y + 15, 10, 2);           // pump
+    px(c, k, 145, y + 8, 2); px(c, k, 147, y + 5, 1, 8); px(c, k, 145, y + 12, 2); px(c, k, 146, y + 4);
+    if (fill) { const h = R(10 * fill); px(c, '#d9efe0', 149, y + 5, 3, 11); px(c, '#ffb02e', 149, y + 16 - h, 3, h); }
+    else { line(c, INK, 134, y + 16, 150, y + 3, 1); line(c, INK, 135, y + 16, 151, y + 3, 1); }
+    c.restore();
+  }
+  function rope(c) { for (let x = 145 + FWD; x < 157 + FWD; x++) px(c, x % 4 < 2 ? '#d9b45b' : '#a8823a', x, 64 - R((x - 145 - FWD) * 0.3), 1, 2); }      // towed away
+  // t: seconds since the skid began; it arrives at HIT. A rubbery cartoon pole.
+  const HIT = 0.7, POLE = 144 + FWD;
+  function pole(c, t, bird = true) {
+    const come = Math.max(0, HIT - t), q = t - HIT, sway = q < 0 ? 0 : 3 + 10 * Math.exp(-1.5 * q) * Math.cos(q * 13), base = ROAD - 5;
+    const at = (y) => R(POLE + come * 60 + sway * ((base - y) / 70) ** 2);
+    for (let y = base; y > 3; y--) { px(c, INK, at(y) - 1, y, 6); px(c, '#b9b4c6', at(y), y, 4); px(c, '#dcd8e6', at(y), y); if (y > 56 && y < 66) px(c, y % 4 < 2 ? '#ffd23f' : '#2b2735', at(y), y, 4); }
+    const x = at(6); px(c, INK, x - 13, 5, 22, 5); px(c, '#9c6b3f', x - 12, 6, 20, 3);
+    for (const d of [-11, 0, 5]) { px(c, INK, x + d - 1, 1, 4, 4); px(c, '#7bdff2', x + d, 2, 2, 3); }
+    px(c, INK, at(base) - 3, base, 10, 2);
+    if (q >= 0 && bird) {                                     // a bird was sitting there: it flaps about, then settles again
+      const hop = q < 1.2 && (q * 8 & 1) ? 1 : 0, bx = x - 7, by = 1 - Math.min(1, hop);
+      px(c, '#ffd23f', bx, by + 1, 5, 4); px(c, '#ff8c42', bx - 1, by + 2); px(c, INK, bx + 1, by + 2); if (hop) px(c, '#fff3b0', bx + 2, by - 1, 3, 2);
+    }
+    if (q >= 0 && q < 0.4) {                                  // comic-book burst
+      const r = 5 + q * 22; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, l = i % 2 ? r : r * 1.7; line(c, i % 2 ? '#ffffff' : '#ffd23f', 143 + FWD, 55, 143 + FWD + Math.cos(a) * l, 55 + Math.sin(a) * l * 0.8, 2); }
+      disc(c, '#ffffff', 143 + FWD, 55, R(r * 0.5));
+    }
+  }
+  // the bonnet has sprung open: engine bay underneath, with a spring that went "boing". q: seconds since the bump
+  function bay(c, q) {
+    for (let k = 1; k < DY; k++) for (let x = 124; x < 143; x++) px(c, x < 126 ? '#17121f' : '#2b2437', x + far(k), bonnetY(x) - k, 1, 2);
+    px(c, '#8a8fa8', 131, 44, 10, 6); px(c, '#b9bfd6', 131, 44, 10, 2); for (const x of [132, 135, 138]) px(c, '#5a5470', x, 47, 2, 2);
+    px(c, '#e5383b', 143, 46, 4, 5); px(c, '#ffd23f', 143, 45);
+    const h = 9 + R(11 * Math.exp(-1.6 * q) * Math.cos(q * 15) + 2 * Math.sin(q * 4));
+    for (let i = 0; i < h; i++) px(c, i % 2 ? '#cfd6ea' : '#8a8fa8', 135 + (i % 4 < 2 ? 0 : 2), 43 - i, 3);
+    disc(c, '#ffd23f', 137 + R(Math.sin(q * 6)), 41 - h, 2); px(c, '#fff6c8', 136 + R(Math.sin(q * 6)), 40 - h);
+  }
+  function lid(c, mood, q) {
+    const p = PAINT[mood], a = 1.05 + 0.75 * Math.exp(-3 * q) * Math.cos(q * 14) - Math.exp(-16 * q) * 1.6, L = 24, sx = Math.cos(a) * L, sy = -Math.sin(a) * L;
+    for (let k = DY; k >= 0; k--) {
+      const x = 122 + far(k), y = SILL - 1 - k;
+      line(c, k === DY || k === 0 ? mix(p.a, 255, 0.4) : mix(p.a, 255, 0.12), x, y, x + sx, y + sy, 2);
+      if (k > 2 && k < DY - 2) line(c, mix(p.a, 0, 0.25), x + sx * 0.2, y + sy * 0.2, x + sx * 0.8, y + sy * 0.8, 2);
+    }
+  }
+  function plaster(c) { for (const d of [-1, 1]) line(c, '#f2c9a0', 131, 59 - d * 2, 138, 59 + d * 2, 2); px(c, '#fff1dc', 133, 58, 3, 3); }     // sticking plaster on the wing
+  root.Car = { EXT, HIT, pole, plaster, bay, lid, W, H, ROAD, SILL, rain, cloud, bench, noPetrol, rope, back, boot, front, glass, lights, wheels, road };
 })(window);

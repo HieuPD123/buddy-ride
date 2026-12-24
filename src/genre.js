@@ -7,7 +7,7 @@ const WORDS = [
   ['chill', /lo-?fi|chill ?hop|chill|sleep|study|relax|ambient|cafe|coffee|ngu ngon|thu gian/],
   ['classical', /classical|symphony|sonata|concerto|nocturne|orchestra|mozart|beethoven|chopin|johann sebastian|vivaldi|tchaikovsky|debussy|co dien|giao huong/],
   ['jazz', /jazz|blues|swing|bossa nova|saxophone|soul|r&b|rnb|neo soul/],
-  ['edm', /\bedm\b|remix|house|techno|trance|dubstep|vinahouse|nonstop|hardstyle|drum ?(and|&|n) ?bass|electro|phonk|future bass|dance mix/],
+  ['edm', /\bedm\b|remix|(?:deep|tech|progressive|electro|future|tropical|bass|afro) house|house (?:music|mix|remix|set)|techno|trance|dubstep|vinahouse|nonstop|hardstyle|drum ?(and|&|n) ?bass|electro|phonk|future bass|dance mix/],
   ['rock', /rock|metal|punk|grunge|hardcore|guitar solo/],
   ['tropical', /reggaeton|reggae|latin|latino|salsa|tropical|bachata|samba|cumbia|summer hits/],
   ['hiphop', /\brap\b|hip ?-?hop|\btrap\b|\bdrill\b|freestyle|cypher|rap viet|boom bap/],
@@ -32,9 +32,12 @@ const STRONG = /(?<![a-z0-9])(?:lo-?fi|chill ?hop|remix|vinahouse|nonstop|hardst
 const match = (table, s) => { for (const [g, re] of table) if (re.test(s)) return g; return null; };
 
 function cleanTitle(t, parts = 1) {
-  return (t || '')
+  // "Artist - Song (LYRIC) AMV whatever": what follows the first bracket is the uploader talking
+  const lead = (t || '').split(/[\[(【]/)[0];
+  return (/ [-–—] \S/.test(lead) || lead.trim().split(/\s+/).length > 3 ? lead : t || '')
+    .replace(/\s[–—]\s/g, ' - ')
     .replace(/[\[(【][^\])】]*[\])】]/g, ' ')
-    .replace(/\b(official|music video|lyrics?( video)?|audio|visualizer|m\/?v|4k|hd|karaoke|live|prod\.?.*)\b/gi, ' ')
+    .replace(/\b(official|music video|lyrics?( video)?|audio|visualizer|m\/?v|4k|hd|karaoke|vietsub|engsub|amv|live|prod\.?.*)\b/gi, ' ')
     .split(/[|｜•]|\s\/\/\s/).map((x) => x.trim()).filter(Boolean).slice(0, parts).join(' - ')
     .replace(/\b(ft|feat)\.?(?=\s|$)/gi, ' ')
     .replace(/\s+/g, ' ').replace(/^[\s-]+|[\s-]+$/g, '').trim();
@@ -51,6 +54,9 @@ function fromText(title, artist, extra) {
 
 const SAD = /(?<![a-z0-9])(?:buon|khoc|co don|chia tay|nuoc mat|that tinh|dau long|mat em|mat anh|xa em|xa anh|nguoi yeu cu|sad|lonely|alone|cry|crying|tears|broken|heartbreak|goodbye|miss you)(?![a-z0-9])/;
 const isSad = (title) => SAD.test(fold(title));
+// Sad songs that hide it: bright sound, plain words. Titles without accents, lower case; add more here.
+const KNOWN_SAD = [/i really want to stay at your house/];
+const isKnownSad = (title) => KNOWN_SAD.some((r) => r.test(fold(title).replace(/[^a-z0-9]+/g, ' ')));
 // Broad shelves that hold both party songs and tearjerkers: the sound gets the final say.
 const isBroad = (mood, store) => mood === 'pop' || mood === 'ballad' || mood === 'hiphop' || /alternative|r&b|soul|soundtrack/i.test(store || '');
 const isStrong = (g, title, artist) => g === 'xmas' || g === 'viet' || STRONG.test(fold(`${title} ${artist}`));
@@ -90,5 +96,5 @@ async function lookup(title, artist, fetchFn = fetch) {
   return out;
 }
 
-const api = { isSad, isBroad, fromText, isStrong, lookup, cleanTitle, cleanArtist, fold };
+const api = { isSad, isKnownSad, isBroad, fromText, isStrong, lookup, cleanTitle, cleanArtist, fold };
 if (typeof module !== 'undefined') module.exports = api;
