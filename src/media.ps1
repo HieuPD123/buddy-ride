@@ -1,4 +1,5 @@
-# Prints one base64(JSON) line whenever the media Windows is playing changes (title, artist, status).
+# Prints one base64(JSON) line whenever the media Windows is playing changes (title, artist, status, position).
+# start: the clock time (ms) at which the song was at 0:00, so it only changes on seek or pause.
 param([int]$ParentId)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
@@ -20,10 +21,13 @@ while ($true) {
     $cur = $mgr.GetCurrentSession()
     foreach ($s in @($mgr.GetSessions())) {
       try {
+        $l = $s.GetTimelineProperties()
+        $start = [math]::Round(($l.LastUpdatedTime.ToUnixTimeMilliseconds() - $l.Position.TotalMilliseconds) / 500) * 500
         $p = Wait-Op ($s.TryGetMediaPropertiesAsync()) $propT
         $out += [ordered]@{
           app = $s.SourceAppUserModelId; title = $p.Title; artist = $p.Artist; album = $p.AlbumTitle
           genres = (@($p.Genres) -join ', '); playing = ("$($s.GetPlaybackInfo().PlaybackStatus)" -eq 'Playing')
+          start = $start; end = [math]::Round($l.EndTime.TotalSeconds, 1)
           current = ($cur -and $cur.SourceAppUserModelId -eq $s.SourceAppUserModelId)
         }
       } catch {}

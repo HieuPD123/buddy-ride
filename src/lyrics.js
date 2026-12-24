@@ -19,6 +19,21 @@ function score(text) {                       // roughly: sad words minus happy w
   return uniq.length < 5 ? null : { sad: sum(SAD) / uniq.length * 10, happy: sum(HAPPY) / uniq.length * 10, lines: uniq.length };
 }
 
+// Where the choruses are, from time-stamped lyrics: lines that are sung more than once, joined into stretches.
+function choruses(synced) {
+  const lines = (synced || '').split(/\r?\n/).map((l) => l.match(/^\[(\d+):([\d.]+)\]\s*(.*)$/)).filter((m) => m && m[3]).map((m) => [m[1] * 60 + +m[2], words(m[3]).join(' ')]);
+  const n = {}, out = [];
+  for (const [, t] of lines) n[t] = (n[t] || 0) + 1;
+  lines.forEach(([at, t], i) => {
+    if (n[t] < 2) return;
+    const end = Math.min(at + 9, lines[i + 1] ? lines[i + 1][0] : at + 6), last = out[out.length - 1];
+    if (last && at - last[1] < 9) last[1] = end; else out.push([at, end]);
+  });
+  const good = out.filter(([a, b]) => b - a >= 9), sung = good.reduce((s, [a, b]) => s + b - a, 0);
+  // if nearly everything repeats, this says nothing about where the song peaks
+  return good.length && lines.length && sung < 0.75 * (lines[lines.length - 1][0] - lines[0][0]) ? good : null;
+}
+
 const words = (s) => fold(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 const cache = new Map();
 async function lookup(title, artist, fetchFn = fetch) {
@@ -32,11 +47,15 @@ async function lookup(title, artist, fetchFn = fetch) {
   for (const q of queries) {
     const r = await fetchFn(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'desktop-music-widget/1.0' } });
     if (!r.ok) { refused = r.status; continue; }
-    const hit = (await r.json()).find((x) => {      // the title must be this song's, and so must the artist
+    const hits = (await r.json()).filter((x) => {      // the title must be this song's, and so must the artist
       const n = words(cleanTitle(x.trackName)), by = words(x.artistName);
       return x.plainLyrics && n.length && n.filter((w) => have.has(w)).length / n.length >= 0.7 && by.some((w) => have.has(w));
     });
-    if (hit) { out = score(hit.plainLyrics); if (out) break; }
+    if (hits.length) out = score(hits[0].plainLyrics);
+    if (out) {                                       // versions differ in length; the player's duration picks one later
+      out.maps = hits.map((x) => ({ duration: x.duration, chorus: choruses(x.syncedLyrics) })).filter((x) => x.chorus);
+      break;
+    }
   }
   if (!out && refused) throw new Error('lyrics service answered ' + refused);     // busy: not the same as "no lyrics"
   if (cache.size > 300) cache.clear();
@@ -50,4 +69,8 @@ function sadLimit(s, sadTitle) {
   const v = s.sad - s.happy + (sadTitle ? 1 : 0);
   return v >= 2.4 ? 0.8 : v >= 1.3 ? 0.5 : 0;
 }
-module.exports = { lookup, score, sadLimit };
+function chorusFor(s, duration) {
+  const fit = ((s && s.maps) || []).map((m) => [Math.abs(m.duration - duration), m]).filter(([d]) => d <= 4).sort((a, b) => a[0] - b[0])[0];
+  return fit ? fit[1].chorus : null;
+}
+module.exports = { lookup, score, sadLimit, choruses, chorusFor };

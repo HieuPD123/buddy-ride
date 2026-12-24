@@ -45,14 +45,16 @@
     }
   }
 
-  // f.cry: 0 dry, up to 0.5 welling up, above that streams of tears; f.t: time in seconds
+  // f.cry: under 0.15 dry, up to 0.5 welling up, then thin streams, above 0.8 floods; f.t: time in seconds
   function tears(c, sp, key, f, y0) {
+    if (f.cry < 0.15) return;
     const ey = y0 + sp.eye, ex = sp.ex || 5, end = y0 + sp.head.length;
     for (const s of [-1, 1]) {
       const x = s < 0 ? -ex - 2 : ex;
       if (f.cry > 0.5) {                                     // running down the whole face, over the chin
         for (let y = ey + 3; y < end + 1; y++) {
           const wave = (y - Math.floor(f.t * 22)) & 3, out = y > ey + 6 ? s : 0;
+          if (f.cry < 0.8) { px(c, wave ? '#5db8ff' : '#e3f4ff', x + out + (s < 0 ? 0 : 1), y); continue; }
           px(c, '#3d9df2', x + out - (s < 0 ? 1 : 0), y, 3); px(c, wave === 0 ? '#ffffff' : wave === 1 ? '#a9dcff' : '#6cc0ff', x + out, y, 2);
         }
       } else {                                               // a drop trembles on the lid, then rolls down

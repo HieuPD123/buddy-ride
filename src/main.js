@@ -22,7 +22,7 @@ let cfg = { show: true, autoHide: true, cruise: false, online: true, mood: 'auto
 const save = () => { try { fs.writeFileSync(file(), JSON.stringify(cfg)); } catch (e) { log('save failed', e.message); } };
 
 let win, tray, media, quitting = false, dragging = null;
-let track = null, playing = false, mediaOk = false, detected = null, base = null, shown = false, hideTimer = null, leaveTimer = null;
+let track = null, playing = false, mediaOk = false, detected = null, base = null, clock = null, shown = false, hideTimer = null, leaveTimer = null;
 
 // ---------- window ------------------------------------------------------------------------
 function metrics() {                        // whole device pixels per art pixel keeps the art crisp at 125% / 150% scaling
@@ -65,7 +65,8 @@ function createWindow() {
 }
 
 // ---------- state -------------------------------------------------------------------------
-const pushState = () => send('state', { playing, mood: cfg.mood === 'auto' ? (base && base.mood) : cfg.mood, broad: !!(base && base.broad), sad: (base && base.sad) || 0, auto: cfg.mood === 'auto', track });
+let heardWords = null;
+const pushState = () => send('state', { playing, clock, chorus: clock && lyrics.chorusFor(heardWords, clock.end), mood: cfg.mood === 'auto' ? (base && base.mood) : cfg.mood, broad: !!(base && base.broad), sad: (base && base.sad) || 0, auto: cfg.mood === 'auto', track });
 
 function refresh() {                        // decide whether the band should be on screen, and whether to listen
   const active = playing || !mediaOk;
@@ -96,7 +97,7 @@ function toggleSad() {                       // remembered per song
 let job = 0;
 async function identify(t) {
   const id = ++job, sadTitle = genre.isSad(t.title), never = cfg.notSad.includes(trackKey(t));
-  let words = null, found = null;
+  let words = null, found = null; heardWords = null;
   const set = (mood, why, store) => {
     if (id !== job) return;
     found = { mood, why, store };
@@ -106,7 +107,7 @@ async function identify(t) {
     log('mood', mood, why, 'sad limit', sad); pushState(); updateTray();
   };
   if (cfg.sad.includes(trackKey(t))) return set('sad', 'marked by user');
-  if (cfg.online) lyrics.lookup(t.title, t.artist).then((w) => { words = w; log('lyrics', w && `sad ${w.sad.toFixed(1)} happy ${w.happy.toFixed(1)}`); if (found) set(found.mood, found.why, found.store); }).catch((e) => log('lyrics failed', e.message));
+  if (cfg.online) lyrics.lookup(t.title, t.artist).then((w) => { if (id !== job) return; words = heardWords = w; log('lyrics', w && `sad ${w.sad.toFixed(1)} happy ${w.happy.toFixed(1)}, chorus ${JSON.stringify(clock && lyrics.chorusFor(w, clock.end))}`); pushState(); if (found) set(found.mood, found.why, found.store); }).catch((e) => log('lyrics failed', e.message));
   const text = genre.fromText(t.title, t.artist, [t.album, t.genres].join(' '));
   if (text && genre.isStrong(text, t.title, t.artist)) return set(text, 'title');
   if (cfg.online) {
@@ -120,7 +121,10 @@ function onMedia(list) {
   const was = playing; playing = !!s;
   const key = (t) => t && `${t.title}\n${t.artist}`;
   if (s && s.title && key(s) !== key(track)) { track = { title: s.title, artist: s.artist, album: s.album, genres: s.genres }; detected = base = null; log('track', track.title, '/', track.artist, '/', s.app); pushState(); identify(track); }
-  if (was !== playing) { log('playing', playing); pushState(); }
+  const now = s && s.end > 20 ? { start: s.start, end: s.end } : null, moved = JSON.stringify(now) !== JSON.stringify(clock);
+  clock = now;
+  if (was !== playing) log('playing', playing);
+  if (was !== playing || moved) pushState();
   refresh();
 }
 function watchMedia() {

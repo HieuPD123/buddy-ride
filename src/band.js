@@ -86,7 +86,7 @@
       this.speed = 0; this.dist = 0; this.mood = 'pop'; 
       this.t = 0; this.beat = 0; this.bpm = 110; this.on = 0; this.asleep = 0;
       this.f = { loud: false, silent: 99, vocal: 0, intensity: 0.5, bass: 0, mid: 0, high: 0, bpm: 0, conf: 0, phase: 0 };
-      this.kick = this.snare = this.hat = 0; this.vocal = 0; this.inten = 0.5; this.energy = 0.3; this.cry = 0; this.wail = 0; this.eq = Array(8).fill(0);
+      this.kick = this.snare = this.hat = 0; this.vocal = 0; this.inten = 0.5; this.energy = 0.3; this.cry = 0; this.wail = 0; this.riseT = 0; this.section = null; this.eq = Array(8).fill(0);
       this.quietVoc = 0; this.solo = null; this.drop = 0; this.lowT = 0; this.move = 0; this.fx = [];
       this.buddies = KEYS.map((k, i) => ({ key: k, i, mood: 'pop', swap: -1, blink: 2 + i * 0.7, hitL: 0, hitR: 0, strum: 0, fret: 0, hop: 0, puff: 0 }));
     }
@@ -137,10 +137,7 @@
       // big moments: a quiet passage that suddenly opens up
       this.lowT = this.inten < 0.55 ? Math.min(6, this.lowT + dt) : Math.max(0, this.lowT - dt * 0.7);
       if (this.on > 0.8 && this.lowT > 1.5 && f.intensity > 0.85 && this.energy > 0.5) { this.lowT = 0; this.drop = 4; this.burst(36); }
-      // crying: tears well up in the quiet parts, the whole car wails when the song peaks
-      const peak = live && this.mood === 'sad' ? 0.5 * clamp((this.inten - 0.62) / 0.28) + 0.5 * clamp((f.lift || 0) / 2.5) : 0;
-      this.wail = this.wail && (peak > 0.38 || this.wail < 3) || peak > 0.62 ? this.wail + dt : 0;   // seconds spent wailing
-      this.cry += ((this.wail ? 1 : 0.35 * peak + 0.1) - this.cry) * clamp(dt * 3);
+      this.sob(dt, live);
       if (this.wail && Math.random() < dt * 26) { const [sx, sy] = SPOTS[KEYS[Math.floor(Math.random() * 6)]], d = Math.random() < 0.5 ? -1 : 1; this.emit('tear', sx + d * 9, sy - 15); const q = this.fx[this.fx.length - 1]; q.vx = d * (18 + Math.random() * 16); q.vy = -26 - Math.random() * 14; q.life = 1.1; }
       this.drop = Math.max(0, this.drop - dt * this.bpm / 60);
       // instrumental breaks hand the spotlight to someone else
@@ -173,6 +170,27 @@
         else { p.x += (p.vx + Math.sin(this.t * 4 + p.r) * 6) * dt; p.y += p.vy * dt; if (p.k === 'confetti' || p.k === 'spark') p.vy += 26 * dt; if (p.k === 'tear') p.vy += 95 * dt; }
       }
       this.fx = this.fx.filter((p) => p.a < p.life && p.y < Car.ROAD && p.x > -6);
+    }
+
+    // Crying builds up with the song: dry-eyed start, welling up in the verses, streams in the first chorus,
+    // and the whole car wailing at the peak. Sets this.cry (0..1) and this.wail (seconds).
+    sob(dt, live) {
+      let goal = 0, peak = false;
+      if (live && this.mood === 'sad') {
+        const s = this.section, rise = clamp(((this.f.lift || 0) - 1) / 2.5), far = s ? clamp(s.pos / s.end) : 0.4;
+        this.riseT = rise > 0.55 ? this.riseT + dt : 0;                  // a lasting swell, not one loud note
+        if (s && s.chorus) {
+          const i = s.chorus.findIndex(([x, y]) => s.pos >= x - 0.5 && s.pos < y);
+          goal = i < 0 ? 0.08 + 0.34 * far : 0.68;
+          peak = i > 0 || (i === 0 && (s.chorus.length === 1 || this.riseT > 1.5));
+        } else {
+          goal = 0.08 + 0.34 * far + 0.35 * rise;
+          peak = this.riseT > 1.5 && (!s || far > 0.2);
+        }
+      } else this.riseT = 0;
+      this.wail = peak || (this.wail > 0 && this.wail < 3 && live) ? this.wail + dt : 0;
+      if (this.wail) goal = 1;
+      this.cry += (goal - this.cry) * clamp(dt * (goal > this.cry ? 1.3 : 0.7));
     }
 
     pose(b) {
@@ -208,9 +226,9 @@
       const M = MOODS[b.mood], sings = M.inst[b.key] === 'mic';
       if (this.asleep > 6) return { eyes: 'sleep', mouth: 0 };
       if (b.mood === 'sad' && this.on > 0.3) {
-        const wail = this.wail > b.i * 0.12, closed = wail || (Math.floor(this.beat / 6 + b.i * 1.3) % 3 === 0);
+        const wail = this.wail > b.i * 0.12, closed = wail || this.cry > 0.5 || (Math.floor(this.beat / 6 + b.i * 1.3) % 3 === 0);
         const sing = M.inst[b.key] === 'mic' && this.vocal > 0.25 ? 1 + R(2 * clamp((this.vocal - 0.25) / 0.6)) : 0;
-        return { eyes: closed ? 'soft' : b.blink < 0 ? 'sleep' : 'open', mouth: sing, wail, cry: wail ? 1 : Math.min(0.5, this.cry), t: this.t + b.i * 0.7 };
+        return { eyes: closed ? 'soft' : b.blink < 0 ? 'sleep' : 'open', mouth: sing, wail, cry: wail ? 1 : Math.min(0.75, this.cry), t: this.t + b.i * 0.7 };
       }
       if (b.key === 'penguin' && b.hop <= 0.05) return { eyes: b.blink < 0 ? 'sleep' : 'open', mouth: 0 };
       let eyes = this.on < 0.4 ? 'open' : M.eyes;

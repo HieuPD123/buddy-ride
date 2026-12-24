@@ -50,6 +50,15 @@ for (const [t, w] of [['Buồn Của Anh', true], ['Someone Like You', false], [
 { const L = require('../src/lyrics.js');
   const sad = L.score('Em khóc một mình\nNước mắt rơi trong đêm\nChia tay rồi anh ơi\nCô đơn nơi này\nGiờ ta xa nhau'), fun = L.score('Dance all night\nParty people jump\nNhảy lên nào\nVui quá đi\nShake your body');
   ok(L.sadLimit(sad) === 0.8 && L.sadLimit(fun) === 0 && L.sadLimit(null) === 0 && L.sadLimit(null, true) > 0.5, `lyrics: sad ${sad.sad} / ${sad.happy}, fun ${fun.sad} / ${fun.happy}`); }
+{ const L = require('../src/lyrics.js'), T = (s) => `[${String(s / 60 | 0).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.00]`;
+  const song = [[14, 'verse one'], [20, 'verse two'], [27, 'verse three'], [34, 'verse four'], [42, 'verse five'], [56, 'hook a'], [63, 'hook b'], [70, 'hook c'], [80, 'verse six'], [90, 'verse seven'], [111, 'hook a'], [118, 'hook b'], [125, 'hook c'], [140, 'bridge'], [150, 'bridge two'], [156, 'hook a'], [163, 'hook b']].map(([t, w]) => T(t) + ' ' + w).join('\n');
+  const c = L.choruses(song); ok(c.length === 3 && c[0][0] === 56 && c[1][0] === 111 && c[2][0] === 156, 'choruses at ' + JSON.stringify(c));
+  ok(L.chorusFor({ maps: [{ duration: 178, chorus: c }] }, 175.5) === c && L.chorusFor({ maps: [{ duration: 178, chorus: c }] }, 240) === null, 'chorus map only for the same version'); }
+{ // sung lines with breaths between them must not look like a climax; a chorus 5 dB louder must
+  const an = new Analyzer(SR, N), side = new Float32Array(N / 2); let verse = 0, chorus = 0, intro = 0;
+  for (let t = 0; t < 100; t += 1 / 60) { const quiet = t < 12, on = t % 5 < 3.6 ? 1 : 0.12, g = (quiet ? 0.3 : t > 70 && t < 95 ? 1.78 : 1) * on * 0.01, s = Float32Array.from({ length: N / 2 }, (_, i) => (i > 10 && i < 120 ? g * (0.8 + 0.4 * Math.random()) : 0));
+    const f = an.process(t, s, side); if (t < 40) intro = Math.max(intro, f.lift); else if (t < 70) verse = Math.max(verse, f.lift); else if (t > 74 && t < 90) chorus = Math.max(chorus, f.lift); }
+  ok(intro < 2.3 && verse < 2.3 && chorus > 2.6, `lift: start ${intro.toFixed(1)}, verses ${verse.toFixed(1)}, chorus ${chorus.toFixed(1)} dB`); }
 ok(G.isBroad('rock', 'Alternative') && !G.isBroad('rock', 'Metal') && !G.isBroad('jazz', 'Jazz'), 'broad genres');
 ok(G.cleanTitle('SƠN TÙNG M-TP | LẠC TRÔI | OFFICIAL MUSIC VIDEO') === 'SƠN TÙNG M-TP', 'cleanTitle keeps first part');
 (async () => {

@@ -75,13 +75,18 @@ buddy.on('state', (s) => {
 function showTag(t) { $('tag').textContent = t; $('tag').classList.add('on'); clearTimeout(tagTimer); tagTimer = setTimeout(() => $('tag').classList.remove('on'), 6000); }
 
 // ---------- drawing -----------------------------------------------------------------------
+// where we are in the song, when Windows and the time-stamped lyrics can tell
+function locate() {
+  const c = state.playing && state.clock, pos = c ? (Date.now() - c.start) / 1000 : 0;
+  band.section = c && pos >= 0 && pos < c.end + 5 ? { pos, end: c.end, chorus: state.chorus } : null;
+}
 let last = 0, told = 0, dir = -1, side = -1;       // dir: 1 drives right, -1 left
 function face(d) { dir = d; canvas.style.transform = d < 0 ? 'scaleX(-1)' : ''; }
 function loop(t) {
   if (!visible) return;
   requestAnimationFrame(loop);
   if (t - last < 30) return;                 // ~30 fps is plenty for pixel art and easy on the CPU
-  band.frame((t - last) / 1000); last = t;
+  locate(); band.frame((t - last) / 1000); last = t;
   if (t - told > 250) { told = t; buddy.send('speed', band.speed); }
 }
 let leave;

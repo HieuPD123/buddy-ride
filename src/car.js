@@ -63,7 +63,7 @@
   SIDE.sad = (c, s) => { broken(c, '#c9d2ea', 70, 57, s.cry > 0.5 ? 1 : 0); for (let i = 0; i < 7; i++) { const x = 20 + i * 17, y = 53 + ((i * 5 + s.t * 5) % 14); px(c, '#6f86b8', x, y, 1, 2); } };
   // sad songs carry their own weather: a small rain cloud above the car. s.cry 0..1 sets how hard it pours
   function rain(c, s) {
-    const n = Math.round((16 + 44 * s.cry) * s.on);
+    const n = Math.round((3 + 57 * s.cry ** 1.5) * s.on);
     for (let i = 0; i < n; i++) { const v = 85 + (i % 4) * 14, y = 9 + (i * 37 + s.t * v) % 70, x = 12 + (i * 53) % 124 - (y - 9) * 0.12; px(c, i % 3 ? '#8fb8ea' : '#cfe6ff', x, y, 1, 3); if (y > 74) { px(c, '#cfe6ff', x - 1, 78); px(c, '#cfe6ff', x + 2, 77); } }
   }
   function cloud(c, s) {
