@@ -20,8 +20,10 @@ function score(text) {                       // roughly: sad words minus happy w
 }
 
 // Where the choruses are, from time-stamped lyrics: lines that are sung more than once, joined into stretches.
+const stamped = (synced) => (synced || '').split(/\r?\n/).map((l) => l.match(/^\[(\d+):([\d.]+)\]\s*(.*)$/)).filter((m) => m && m[3]).map((m) => [m[1] * 60 + +m[2], words(m[3]).join(' ')]);
+const starts = (synced) => stamped(synced).map(([at]) => at);
 function choruses(synced) {
-  const lines = (synced || '').split(/\r?\n/).map((l) => l.match(/^\[(\d+):([\d.]+)\]\s*(.*)$/)).filter((m) => m && m[3]).map((m) => [m[1] * 60 + +m[2], words(m[3]).join(' ')]);
+  const lines = stamped(synced);
   const n = {}, out = [];
   for (const [, t] of lines) n[t] = (n[t] || 0) + 1;
   lines.forEach(([at, t], i) => {
@@ -42,19 +44,22 @@ async function lookup(title, artist, fetchFn = fetch) {
   const t = cleanTitle(title, 2).replace(/ - /g, ' '), a = cleanArtist(artist), have = new Set([...words(t), ...words(a)]);
   // "SONG - A x B x C | OFFICIAL MV": search the whole thing, then the parts with only the lead artist
   const parts = cleanTitle(title, 2).split(' - ').map((p) => p.split(/\s(?:x|&|,|vs\.?)\s|,/i)[0].trim()).filter(Boolean);
-  const queries = [...new Set([t, parts.slice(0, 2).join(' '), `${parts[0] || ''} ${a}`, `${parts[1] || ''} ${a}`, parts.length > 1 ? parts[0] : '', words(parts[0] || '').length >= 5 ? parts[0] : ''].map((q) => q.replace(/\s+/g, ' ').trim()).filter((q) => q.length > 2))].slice(0, 4);
+  const me = words(a).join(''), brief = words(t).join('').length < 7;        // "2 4" alone finds everybody's songs
+  const queries = [...new Set([brief ? `${t} ${a}` : t, parts.slice(0, 2).join(' '), `${parts[0] || ''} ${a}`, `${parts[1] || ''} ${a}`, parts.length > 1 ? parts[0] : '', words(parts[0] || '').length >= 4 ? parts[0] : '', words(parts[1] || '').length >= 4 ? parts[1] : ''].map((q) => q.replace(/\s+/g, ' ').trim()).filter((q) => q.length > 2))].slice(0, 6);           // the last ones are for "SHOW NAME - SONG"
   let out = null, refused = 0;
   for (const q of queries) {
     const r = await fetchFn(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'desktop-music-widget/1.0' } });
     if (!r.ok) { refused = r.status; continue; }
+    // "W/n" has no usable words, so compare the squeezed name too; a lone letter in common proves nothing
+    const by1 = (x) => words(x.artistName).some((w) => w.length > 1 && have.has(w)) || (me.length > 1 && words(x.artistName).join('').startsWith(me));
     const hits = (await r.json()).filter((x) => {      // the title must be this song's, and so must the artist
-      const n = words(cleanTitle(x.trackName)), by = words(x.artistName), same = n.filter((w) => have.has(w)).length / n.length;
+      const n = words(cleanTitle(x.trackName)), same = n.filter((w) => have.has(w)).length / n.length;
       // lyric channels often leave the artist out: a long title that matches in full is enough
-      return x.plainLyrics && n.length && ((same >= 0.7 && by.some((w) => have.has(w))) || (same === 1 && n.length >= 5));
-    });
+      return x.plainLyrics && n.length && ((same >= 0.7 && by1(x)) || (same === 1 && n.length >= 4));
+    }).sort((x, y) => by1(y) - by1(x));                      // the right artist first
     if (hits.length) out = score(hits[0].plainLyrics);
     if (out) {                                       // versions differ in length; the player's duration picks one later
-      out.maps = hits.map((x) => ({ duration: x.duration, chorus: choruses(x.syncedLyrics) })).filter((x) => x.chorus);
+      out.maps = hits.map((x) => ({ duration: x.duration, chorus: choruses(x.syncedLyrics), lines: starts(x.syncedLyrics) })).filter((x) => x.chorus);
       break;
     }
   }
@@ -70,8 +75,12 @@ function sadLimit(s, sadTitle) {
   const v = s.sad - s.happy + (sadTitle ? 1 : 0);
   return v >= 2.4 ? 0.8 : v >= 1.3 ? 0.5 : 0;
 }
+// The chorus map for a version of this length. Same length: ready to use. Otherwise `slack` seconds are unaccounted for
+// (a video with an intro, a live take) and the renderer lines it up by ear.
 function chorusFor(s, duration) {
-  const fit = ((s && s.maps) || []).map((m) => [Math.abs(m.duration - duration), m]).filter(([d]) => d <= 4).sort((a, b) => a[0] - b[0])[0];
-  return fit ? fit[1].chorus : null;
+  const fit = ((s && s.maps) || []).map((m) => [Math.abs(m.duration - duration), m]).filter(([d]) => d <= 90).sort((a, b) => a[0] - b[0])[0];
+  if (!fit) return null;
+  const { chorus, lines, duration: d } = fit[1];
+  return { chorus, lines, slack: fit[0] <= 4 ? 0 : duration - d };
 }
 module.exports = { lookup, score, sadLimit, choruses, chorusFor };

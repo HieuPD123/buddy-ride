@@ -1,16 +1,17 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, screen, session } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, screen, session, utilityProcess } = require('electron');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const genre = require('./genre.js');
 const lyrics = require('./lyrics.js');
+const { Taste } = require('./taste.js');
 
 const DEBUG = !!process.env.BUDDY_DEBUG;
 const log = (...a) => DEBUG && console.log(...a);
 const MOODS = [['pop', 'Pop'], ['rock', 'Rock / Metal'], ['edm', 'EDM / Remix'], ['hiphop', 'Hip-hop / Rap'], ['chill', 'Lo-fi / Chill'],
   ['sad', 'Nhạc buồn'], ['ballad', 'Ballad / Acoustic'], ['jazz', 'Jazz / Blues / R&B'], ['classical', 'Cổ điển'], ['tropical', 'Latin / Reggae'], ['viet', 'Bolero / Dân ca'], ['xmas', 'Giáng sinh']];
 const SIZES = [[1, 'Nhỏ'], [1.6, 'Vừa'], [2.4, 'Lớn']];
-const ART = { w: 178, h: 84 }, HEAD = 26;       // the car in art pixels; HEAD: room for the song title above it
+const ART = { w: 178, h: 96 }, HEAD = 8;        // the picture in art pixels; HEAD: a little more room for the song title
 const LINGER = 20000;                       // stay on screen this long after the music stops
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -18,7 +19,7 @@ app.setAppUserModelId('buddy.ride');
 app.disableHardwareAcceleration();          // a 240x120 canvas needs no GPU, and this saves a lot of memory
 
 const file = () => path.join(app.getPath('userData'), 'settings.json');
-let cfg = { show: true, autoHide: true, cruise: false, online: true, mood: 'auto', carSize: 1.6, carPos: null, sad: [], notSad: [] };
+let cfg = { show: true, autoHide: true, cruise: false, online: true, mood: 'auto', carSize: 1.6, carPos: null, sad: [], notSad: [], ai: true };
 const save = () => { try { fs.writeFileSync(file(), JSON.stringify(cfg)); } catch (e) { log('save failed', e.message); } };
 
 // a desktop toy should never throw error boxes at people: write problems down and carry on
@@ -74,8 +75,8 @@ function createWindow() {
 }
 
 // ---------- state -------------------------------------------------------------------------
-let heardWords = null;
-const pushState = () => send('state', { playing, clock, chorus: clock && lyrics.chorusFor(heardWords, clock.end), mood: cfg.mood === 'auto' ? (base && base.mood) : cfg.mood, broad: !!(base && base.broad), sad: (base && base.sad) || 0, auto: cfg.mood === 'auto', track });
+let heardWords = null, known = true;        // known: false while a song could not be placed at all
+const pushState = () => send('state', { playing, listen: wantsEar() ? trackKey(track) : null, clock, chorus: clock && lyrics.chorusFor(heardWords, clock.end), mood: cfg.mood === 'auto' ? (base && base.mood) : cfg.mood, broad: !!(base && base.broad), teary: !!(heardWords && heardWords.sad - heardWords.happy >= 2.4), sad: (base && base.sad) || 0, auto: cfg.mood === 'auto', track });
 
 function refresh() {                        // decide whether the band should be on screen, and whether to listen
   const active = playing || !mediaOk;
@@ -107,29 +108,75 @@ function trayClick() {                      // go by what is on screen, not by a
 }
 
 const trackKey = (t) => `${t.title}\n${t.artist}`;
-function toggleSad() {                       // remembered per song
-  const k = trackKey(track), on = detected !== 'sad', put = (list, yes) => [...list.filter((x) => x !== k), ...(yes ? [k] : [])].slice(-500);
-  cfg.sad = put(cfg.sad, on); cfg.notSad = put(cfg.notSad, !on);
-  save(); identify(track);
+// ---------- the listener: judges a song the first time it is heard, remembers, and learns from corrections -----------------
+const PARTS = 3, bookFile = () => path.join(app.getPath('userData'), 'songs.json');
+let taste = null, ear = null, earRest = null, bookTimer = null;
+function openBook() {
+  try { const head = JSON.parse(fs.readFileSync(path.join(__dirname, '../assets/ai/head.json'), 'utf8')); let book = {}; try { book = JSON.parse(fs.readFileSync(bookFile(), 'utf8')); } catch { /* first run */ } taste = new Taste(head, book); } catch (e) { note('listener not available: ' + e.message); }
 }
+function saveBook() {
+  clearTimeout(bookTimer); bookTimer = setTimeout(() => {
+    const keys = Object.keys(taste.book); if (keys.length > 1500) for (const k of keys.filter((k) => !taste.book[k].mine).slice(0, keys.length - 1500)) delete taste.book[k];
+    try { fs.writeFileSync(bookFile(), JSON.stringify(taste.book)); } catch (e) { note('songs: ' + e.message); }
+  }, 800);
+}
+const page = (t) => (taste && t && taste.book[trackKey(t)]) || {};
+const wantsEar = () => !!(cfg.ai && taste && track && playing && !(clock && clock.end < 45) && (page(track).n || 0) < PARTS);
+function sound(key, pcm) {                   // 10 s of the song, from the overlay
+  if (!taste || !track || key !== trackKey(track)) return;
+  clearTimeout(earRest);
+  if (!ear) {
+    ear = utilityProcess.fork(path.join(__dirname, 'ear.js'), [], { serviceName: 'Buddy Ride listener' }); const mine = ear;
+    ear.on('message', (m) => {
+      clearTimeout(earRest); earRest = setTimeout(() => { if (ear) ear.kill(); ear = null; }, 12000);              // gives its memory back
+      if (m.error) return note('listener: ' + m.error);
+      const p = taste.book[m.id] || (taste.book[m.id] = {}), n = p.n || 0, e = p.e ? Taste.unpack(p.e).map((x, d) => x * n + m.e[d]) : m.e;
+      p.e = Taste.pack(Taste.mean([e])); p.n = n + 1; const v = taste.judge(Taste.unpack(p.e)); p.pick = v.pick; p.sure = +v.sure.toFixed(2); log('listener', n + 1, JSON.stringify(v.odds)); saveBook();
+      if (track && m.id === trackKey(track)) { if (again) again(); pushState(); }
+    });
+    ear.on('exit', () => { if (ear === mine) ear = null; });
+  }
+  ear.postMessage({ id: key, pcm });
+}
+function setMine(m) {                        // the owner knows best; m null: let the app decide again
+  const k = trackKey(track); if (taste) { const p = taste.book[k] || (taste.book[k] = {}); if (m) p.mine = m; else delete p.mine; saveBook(); }
+  cfg.sad = cfg.sad.filter((x) => x !== k); cfg.notSad = cfg.notSad.filter((x) => x !== k); save(); identify(track);
+}
+let again = null;                            // decide once more with what is known now
 let job = 0;
 async function identify(t) {
   const id = ++job, sadTitle = genre.isSad(t.title), never = cfg.notSad.includes(trackKey(t));
-  let words = null, found = null; heardWords = null;
+  let words = null, found = null; heardWords = null; again = () => { if (id === job && found) set(found.mood, found.why, found.store); };
   const set = (mood, why, store) => {
     if (id !== job) return;
     found = { mood, why, store };
     // party remixes, classical, Christmas and bolero keep their own car whatever the words say
     const broad = genre.isBroad(mood, store), sad = never || !(broad || !mood) ? 0 : genre.isKnownSad(t.title) ? 9 : lyrics.sadLimit(words, sadTitle);
-    base = { mood, broad, sad }; if (!broad || !detected) detected = mood;
-    log('mood', mood, why, 'sad limit', sad); pushState(); updateTray();
+    const p = page(t); let final = mood, open = broad || !mood, by = why;
+    if (p.mine) { final = p.mine; open = false; by = 'the owner'; }
+    else if (open && !sad && cfg.ai && p.e) {                 // nobody knows for certain: ask the listener (again, it may have learnt since)
+      const v = taste.judge(Taste.unpack(p.e)); let pick = v.pick;
+      if (pick === 'sad' && words && !never && v.sure < 0.75) pick = 'ballad';                       // it sounds sad, but the words are not
+      if (pick === 'sad' && never) pick = 'ballad';
+      if (v.sure >= (pick === 'xmas' ? 0.75 : p.n < 2 ? 0.6 : 0.34)) { final = pick; open = false; by = `listener ${(v.sure * 100).toFixed(0)}%`; }       // one passage may be just the intro: be surer then
+    }
+    base = { mood: final, broad: open, sad: p.mine ? 0 : sad }; if (!open || !detected) detected = final; why = by;
+    log('mood', final, why, 'sad limit', sad); pushState(); updateTray();
   };
   if (cfg.sad.includes(trackKey(t))) return set('sad', 'marked by user');
-  if (cfg.online) lyrics.lookup(t.title, t.artist).then((w) => { if (id !== job) return; words = heardWords = w; log('lyrics', w && `sad ${w.sad.toFixed(1)} happy ${w.happy.toFixed(1)}, chorus ${JSON.stringify(clock && lyrics.chorusFor(w, clock.end))}`); pushState(); if (found) set(found.mood, found.why, found.store); }).catch((e) => log('lyrics failed', e.message));
+  const gotWords = (w) => { if (id !== job || !w) return; words = heardWords = w; log('lyrics', `sad ${w.sad.toFixed(1)} happy ${w.happy.toFixed(1)}, chorus ${JSON.stringify(clock && lyrics.chorusFor(w, clock.end))}`); pushState(); if (found) set(found.mood, found.why, found.store); };
+  const reading = cfg.online ? lyrics.lookup(t.title, t.artist).then((w) => { gotWords(w); return w; }).catch((e) => log('lyrics failed', e.message)) : null;
   const text = genre.fromText(t.title, t.artist, [t.album, t.genres].join(' '));
   if (text && genre.isStrong(text, t.title, t.artist)) return set(text, 'title');
   if (cfg.online) {
     try { const r = await genre.lookup(t.title, t.artist); if (r && r.mood) return set(r.mood, 'store: ' + r.store, r.store); } catch (e) { log('lookup failed', e.message); }
+  }
+  if (cfg.online && !(await reading)) {     // neither name nor words: look among the artist's songs
+    try {
+      const r = id === job ? await genre.byArtist(t.title, t.artist, clock && clock.end) : null;
+      if (r && id === job) { log('this is', r.title, '/', r.artist); known = true; lyrics.lookup(r.title, r.artist).then(gotWords).catch((e) => log('lyrics failed', e.message)); if (r.mood) return set(r.mood, 'artist: ' + r.title, r.store); }
+      else if (id === job) known = false;
+    } catch (e) { log('artist lookup failed', e.message); }
   }
   set(text, text ? 'title' : 'sound');      // null: the renderer decides from the sound
 }
@@ -137,10 +184,11 @@ function onMedia(list) {
   mediaOk = true;
   const s = list.find((x) => x.playing && x.current) || list.find((x) => x.playing) || null;
   const was = playing; playing = !!s;
+  const now = s && s.end > 20 ? { start: s.start, end: s.end, rate: s.rate || 1 } : null, moved = JSON.stringify(now) !== JSON.stringify(clock);
+  clock = now;
   const key = (t) => t && `${t.title}\n${t.artist}`;
   if (s && s.title && key(s) !== key(track)) { track = { title: s.title, artist: s.artist, album: s.album, genres: s.genres }; detected = base = null; log('track', track.title, '/', track.artist, '/', s.app); pushState(); identify(track); }
-  const now = s && s.end > 20 ? { start: s.start, end: s.end } : null, moved = JSON.stringify(now) !== JSON.stringify(clock);
-  clock = now;
+  if (moved && now && !known && track) { known = true; identify(track); }        // its length arrived late: try once more
   if (was !== playing) log('playing', playing);
   if (was !== playing || moved) pushState();
   refresh();
@@ -174,11 +222,14 @@ function menu() {
       { label: 'Tự động' + (cfg.mood === 'auto' && auto && playing ? ` (${auto[1].replace(/&/g, '&&')})` : ''), type: 'radio', checked: cfg.mood === 'auto', click: () => setMood('auto') }, { type: 'separator' },
       ...MOODS.map(([id, label]) => ({ label: label.replace(/&/g, '&&'), type: 'radio', checked: cfg.mood === id, click: () => setMood(id) }))] },
     { label: 'Kích cỡ', submenu: SIZES.map(([v, label]) => ({ label, type: 'radio', checked: cfg.carSize === v, click: () => { cfg.carSize = v; save(); place(); } })) },
-    { label: 'Bài này là nhạc buồn (nhớ luôn)', type: 'checkbox', checked: detected === 'sad', enabled: !!track, click: toggleSad },
+    { label: 'Bài này là... (nhớ luôn)', enabled: !!track, submenu: [
+      { label: page(track).pick ? `Để app tự chọn (AI nghe ra: ${(MOODS.find((m) => m[0] === page(track).pick) || ['', '?'])[1].replace(/&/g, '&&')})` : 'Để app tự chọn', type: 'radio', checked: !page(track).mine, click: () => setMine(null) }, { type: 'separator' },
+      ...MOODS.map(([id, label]) => ({ label: label.replace(/&/g, '&&'), type: 'radio', checked: page(track).mine === id, click: () => setMine(id) }))] },
     tick('Chạy qua lại trên màn hình', 'cruise', place),
     { label: 'Đưa về góc phải', click: () => { cfg.carPos = null; save(); place(); } },
     { type: 'separator' },
     tick('Tự ẩn khi tắt nhạc', 'autoHide', refresh),
+    tick('AI nghe để đoán thể loại', 'ai', () => { pushState(); if (track) identify(track); }),
     tick('Tra thể loại và lời bài hát trên mạng', 'online', () => track && identify(track)),
   ];
   if (app.isPackaged) items.push({ label: 'Mở cùng Windows', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin, click: (i) => app.setLoginItemSettings({ openAtLogin: i.checked }) });
@@ -195,10 +246,10 @@ function updateTray() {
 // ---------- app ---------------------------------------------------------------------------
 app.on('second-instance', () => setShow(true));
 app.on('window-all-closed', () => {});
-app.on('before-quit', () => { quitting = true; for (const t of [cruiseTimer, dragging]) clearInterval(t); for (const t of [hideTimer, leaveTimer]) clearTimeout(t); if (media) media.kill(); });
+app.on('before-quit', () => { quitting = true; for (const t of [cruiseTimer, dragging]) clearInterval(t); for (const t of [hideTimer, leaveTimer]) clearTimeout(t); if (ear) ear.kill(); if (media) media.kill(); });
 app.whenReady().then(() => {
   try { cfg = { ...cfg, ...JSON.parse(fs.readFileSync(file(), 'utf8')) }; } catch { /* first run */ }
-  cfg.show = true;
+  cfg.show = true; openBook();
   // System sound only. The mandatory video track is our own window, never the screen, and is stopped at once.
   session.defaultSession.setDisplayMediaRequestHandler((req, cb) => cb({ video: req.frame, audio: 'loopback' }));
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '../assets/tray.png')));
@@ -209,6 +260,10 @@ app.whenReady().then(() => {
   screen.on('display-removed', place);
 
   ipcMain.on('solid', (_e, v) => { if (alive() && !dragging) win.setIgnoreMouseEvents(!v, { forward: true }); });
+  // the last 40 songs, as numbers only the chorus detector understands; never leaves this computer
+  ipcMain.on('heard', (_e, v) => { try { const p = path.join(app.getPath('userData'), 'listening.jsonl'), old = fs.existsSync(p) ? fs.readFileSync(p, 'utf8').split('\n').filter(Boolean) : []; fs.writeFileSync(p, [...old.filter((l, i) => i < old.length - 1 || JSON.parse(l).title !== v.title), JSON.stringify({ at: new Date().toISOString(), ...v })].slice(-40).join('\n') + '\n'); } catch (e) { note('listening log: ' + e.message); } });
+  ipcMain.on('sound', (_e, v) => { if (v && v.pcm instanceof Float32Array && v.pcm.length >= 240000 && v.pcm.length <= 480000) sound(String(v.key), v.pcm); });
+  ipcMain.on('over', () => { if (cfg.autoHide && !playing && mediaOk) { peekUntil = 0; clearTimeout(hideTimer); reveal(false); } });       // the last scene is over
   ipcMain.on('speed', (_e, v) => { speed = Math.min(120, Math.max(0, Number(v) || 0)); });
   cruiseTimer = setInterval(cruise, 33);
   ipcMain.on('menu', () => alive() && menu().popup({ window: win }));

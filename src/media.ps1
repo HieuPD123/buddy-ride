@@ -22,12 +22,13 @@ while ($true) {
     foreach ($s in @($mgr.GetSessions())) {
       try {
         $l = $s.GetTimelineProperties()
-        $start = [math]::Round(($l.LastUpdatedTime.ToUnixTimeMilliseconds() - $l.Position.TotalMilliseconds) / 500) * 500
+        $rate = $s.GetPlaybackInfo().PlaybackRate; if (-not $rate -or $rate -le 0) { $rate = 1 }
+        $start = [math]::Round(($l.LastUpdatedTime.ToUnixTimeMilliseconds() - $l.Position.TotalMilliseconds / $rate) / 500) * 500
         $p = Wait-Op ($s.TryGetMediaPropertiesAsync()) $propT
         $out += [ordered]@{
           app = $s.SourceAppUserModelId; title = $p.Title; artist = $p.Artist; album = $p.AlbumTitle
           genres = (@($p.Genres) -join ', '); playing = ("$($s.GetPlaybackInfo().PlaybackStatus)" -eq 'Playing')
-          start = $start; end = [math]::Round($l.EndTime.TotalSeconds, 1)
+          start = $start; rate = $rate; end = [math]::Round($l.EndTime.TotalSeconds, 1)
           current = ($cur -and $cur.SourceAppUserModelId -eq $s.SourceAppUserModelId)
         }
       } catch {}

@@ -4,79 +4,30 @@ Mẫu chuẩn là **Nhạc buồn** (bản 1.1.1): đầu bài nhẹ, tăng dầ
 
 Dấu ⭐ là ý của chủ dự án. Còn lại là gợi ý, thích thì giữ, không thích thì xóa.
 
-## 0. Nền chung (làm trước)
+## Đã xong ở bản 1.6
 
-- [ ] Tách phần "đoạn êm / đang lên / cao trào" khỏi Nhạc buồn để mọi xe dùng được (`sob()` trong `src/band.js`)
-- [ ] Động tác **đứng lên** khỏi ghế và ngồi xuống lại
-- [ ] Kiểm tra chỗ trống phía trên xe: đứng lên có bị cắt đầu, che mất tên bài không
-- [ ] Trang `test/sheet.html` xem được từng xe ở cả 3 mức
+- [x] ⭐ Điệp khúc nghe trực tiếp từ nhạc, lời có mốc thời gian chỉ để phụ
+- [x] ⭐ Dừng ở đoạn thường: hết xăng. Dừng ở điệp khúc: tông cột điện. Hết bài: cảnh hậu credit riêng của từng xe
+- [x] ⭐ Vịt cứu hộ, xe và đồ nghề theo từng thể loại
+- [x] ⭐ Rock: đứng lên, quất tóc dài, lửa phụt theo trống
+- [x] Nền chung cho đoạn êm, dồn, cao trào và động tác đứng lên
 
-## Đã xong ở bản 1.2
+| Xe | Điệp khúc | Hậu credit |
+| --- | --- | --- |
+| Buồn | Khóc tăng dần | Cầu vồng, hoa nở, tim lành |
+| Rock | Quất tóc, lửa phụt | Cháy xém tóc, ho khụ khụ |
+| Pop | Nhảy đều, tim tay, bóng bay | Chụp ảnh, có bạn nhắm mắt |
+| EDM | Rung dồn, laser, pháo giấy | Tắt đèn, Ủn vẫn nhảy một mình |
+| Hip-hop | Xe chồm, tung tiền | Thả rơi mic, đeo kính râm |
+| Lo-fi | Trời sao, Ủn ngủ gật | Vịt đắp chăn cho cả nhóm |
+| Ballad | Đung đưa cùng nhau, đom đóm | Tựa đầu nhau ngắm sao băng |
+| Jazz | Ủn đứng solo, búng tay, đèn đường | Đèn tắt, tiếng sax lẻ |
+| Cổ điển | Bông chỉ huy, cả nhóm ngả theo | Cúi chào, hoa hồng bay lên |
+| Latin | Lắc hông, hoàng hôn, sóng biển | Cháy nắng in hình kính râm |
+| Bolero | Nghiêng nón cùng lúc, đèn lồng sáng | Thả đèn hoa đăng |
+| Giáng sinh | Tuyết dày, tung quà | Mở quà, vịt nhảy ra |
 
-- [x] ⭐ Xe vẽ đúng phối cảnh nhìn chéo từ trên xuống: capô, cốp, mép xe bên khuất, băng ghế
-- [x] ⭐ Đầu xe dài hơn
-- [x] ⭐ Hết nhạc thì xe dừng, hiện hết xăng
-- [x] ⭐ Tắt nhạc giữa cao trào thì tông cột điện, nắp capô bật, mắt quay vòng
-- [x] ⭐ Xe cứu hộ tới sửa, quẩy cùng 10 giây, có bản nhạc buồn và bản chở xăng
-- [x] ⭐ Nhận ra "I Really Want to Stay at Your House" là nhạc buồn
-
-## 1. Từng xe
-
-### 🎸 Rock / Metal
-- [ ] ⭐ Điệp khúc: cả nhóm đứng lên
-- [ ] ⭐ Tóc dài, gật đầu quất tóc liên tục
-- [ ] ⭐ Lửa phụt lên theo nhịp trống
-- [ ] Ủn đứng solo guitar, tay kia giơ ký hiệu rock
-- [ ] Đoạn êm: ngồi gật gù, khói bốc nhẹ từ loa
-
-### 🎧 EDM / Remix
-- [ ] Đoạn dồn: xe rung mạnh dần, đèn nháy nhanh dần
-- [ ] Lúc drop: cả nhóm nhảy bật lên, laser quét, pháo giấy nổ
-- [ ] Đèn gầm và sóng nhạc trên cửa xe đổi màu theo beat
-
-### 🎤 Hip-hop / Rap
-- [ ] Điệp khúc: xe nhún chồm cao hơn, nhấc hẳn một bên bánh
-- [ ] Miu đứng lên rap, tay chém theo nhịp
-- [ ] Tung tiền, dây chuyền lấp lánh
-
-### 💖 Pop
-- [ ] Điệp khúc: cả nhóm nhảy cùng một điệu, tay làm trái tim
-- [ ] Pháo giấy và bong bóng bay lên
-- [ ] Đoạn êm: lắc lư, vẫy tay chào
-
-### ☕ Lo-fi / Chill
-- [ ] Không có cao trào, chỉ thư giãn: hơi ấm bốc từ cốc, đèn vàng
-- [ ] Có bạn ngủ gật dựa vào vai bạn bên cạnh
-- [ ] Trời đêm, sao rơi hoặc mưa nhỏ
-
-### 🌸 Ballad / Acoustic
-- [ ] Phân biệt rõ với Nhạc buồn: ấm áp, lãng mạn chứ không khóc
-- [ ] Điệp khúc: giơ bật lửa đung đưa cùng nhau, hoa rơi dày hơn
-
-### 🎷 Jazz / Blues / R&B
-- [ ] Điệp khúc: Ủn đứng solo saxophone, cả nhóm búng tay
-- [ ] Đèn đường và đèn quán lướt qua phía sau
-
-### 🎻 Cổ điển
-- [ ] Cao trào: Bông vung đũa chỉ huy mạnh, cả nhóm ngả người theo
-- [ ] Đoạn êm: nhắm mắt, động tác thật chậm
-
-### 🌴 Latin / Reggae
-- [ ] Điệp khúc: đứng lên lắc hông, vòng hoa bay
-- [ ] Đường đi sát biển, sóng vỗ, nắng chiều
-
-### 🏮 Bolero / Dân ca
-- [ ] Điệp khúc: nghiêng nón lá cùng lúc, đèn lồng sáng lên
-- [ ] Bolero lời buồn: rưng rưng mà vẫn đi xe này
-- [ ] Thêm hoa sen, đèn hoa đăng trôi
-
-### 🎄 Giáng sinh
-- [ ] Điệp khúc: tuyết rơi dày, tung hộp quà
-- [ ] Dây đèn trên xe và cây thông nháy theo beat
-
-### 🖤 Nhạc buồn (đã ưng, chỉ chỉnh nhỏ)
-- [x] Xe đen, mưa, khóc tăng dần theo bài
-- [ ] Nghe thử thêm nhiều bài, ghi lại bài nào khóc sớm hoặc muộn
+- [ ] Nghe thử từng xe với nhạc thật, ghi lại chỗ chưa ưng
 
 ## 2. Còn phải thử
 
@@ -92,3 +43,11 @@ Ghi vào đây để sửa một lượt: tên bài, đang ra xe gì, đáng l�
 | Bài | Đang ra | Đúng ra là | Giây |
 | --- | --- | --- | --- |
 |  |  |  |  |
+
+## 4. Để sau
+
+- [x] ⭐ AI nghe và đánh giá thể loại lần đầu nghe bài, nhớ lại, học theo gu (đúng 72% trên ca sĩ chưa từng nghe, luật cũ 20%)
+- [ ] Dạy thêm cho AI: Ballad (28%), Giáng sinh (54%) và Pop (58%) còn yếu
+- [ ] Gom mỗi thể loại vào một file riêng, thể loại mới làm biến thể của xe gốc
+- [ ] Thay script PowerShell bằng chương trình nhỏ hơn, giảm nhịp phân tích và vẽ
+- [ ] Cân nhắc chuyển sang Tauri (Rust)

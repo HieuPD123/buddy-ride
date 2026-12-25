@@ -1,20 +1,20 @@
 <!doctype html><meta charset="utf-8"><title>soak</title>
-<script src="../src/sprites.js"></script><script src="../src/car.js"></script><script src="../src/rescue.js"></script><script src="../src/band.js"></script><script>
+<script src="../src/sprites.js"></script><script src="../src/car.js"></script><script src="../src/show.js"></script><script src="../src/rescue.js"></script><script src="../src/acts.js"></script><script src="../src/band.js"></script><script>
 // Hours of random music, pauses, clicks and style changes, squeezed into seconds. Prints every distinct error.
-const errors = {}, seen = { crash: 0, empty: 0, wail: 0, sleep: 0, rescue: 0 }; let frames = 0, blank = 0;
+const errors = {}, seen = { crash: 0, petrol: 0, credits: 0, gag: 0, wail: 0, sleep: 0, rescue: 0 }; let frames = 0, blank = 0;
 let sd = 7; const rnd = () => ((sd = sd * 16807 % 2147483647) - 1) / 2147483646; Math.random = rnd;
 const quiet = { loud: false, silent: 99, vocal: 0, intensity: 0, bass: 0, mid: 0, high: 0, bpm: 0, conf: 0, phase: 0 };
 const only = new URLSearchParams(location.search).get('start');       // ?start=90 runs one clock value, to split the work
 for (const start of only ? [+only] : [0, 50, 90, 3600, 86400]) {
   const c = document.createElement('canvas'), b = new Band(c); b.t = start; b.beat = start * 2;
-  for (const m of Object.keys(MOODS)) {
+  for (const m of new URLSearchParams(location.search).get('m')?.split(',') || Object.keys(MOODS)) {        // ?m=rock,sad runs only those
     b.setMood(m);
-    for (const [len, on, chorus] of [[5, 1, 0], [6, 1, 1], [rnd() < 0.5 ? 14 : 5, 0, 0], [12, 1, 1], [5, 0, 0], [2, 1, 0], [4, 0, 0], [11, 1, 0], [5, 0, 0], [11, 1, 0]]) for (let t = 0; t < len; t += 1 / 12) {
-      b.section = { pos: chorus ? 100 : 20, end: 200, chorus: [[60, 80], [90, 130]] };
+    for (const [len, on, chorus] of [[5, 1, 0], [6, 1, 1], [rnd() < 0.5 ? 14 : 5, 0, 0], [12, 1, 1], [5, 0, 0], [2, 1, 0], [4, 0, 0], [4, 1, 0], [5, 0, 0], [4, 1, 2], [21, 0, 2], [3, 1, 0]]) for (let t = 0; t < len; t += 1 / 12) {
+      b.section = { pos: chorus === 2 ? 196 : chorus ? 100 : 20, end: 200, chorus: [[60, 80], [90, 130]] };
       b.push(on ? { loud: true, silent: 0, kick: rnd() < 0.2, snare: rnd() < 0.15, hat: rnd() < 0.4, vocal: rnd(), intensity: rnd(), energy: rnd(), lift: chorus ? rnd() * 4 : 0, bass: rnd(), mid: rnd(), high: rnd(), bpm: 60 + rnd() * 120, conf: rnd(), phase: rnd() } : quiet);
       if (rnd() < 0.01) b.poke(rnd() * c.width, rnd() * 50);
       try { b.frame(1 / 12); } catch (e) { const k = `${e.message} @ ${(e.stack.split('\n')[1] || '').trim().replace(/.*\//, '')}`; errors[k] = (errors[k] || 0) + 1; }
-      frames++; seen.crash += b.crash > 0; seen.empty += b.empty > 0; seen.wail += b.wail > 0; seen.rescue += !!b.rescue; seen.sleep += b.asleep > 11;
+      frames++; seen.crash += b.crash > 0; seen.petrol += b.stranded; seen.credits += !!b.end; seen.gag += b.gag >= 0; seen.wail += b.wail > 0; seen.rescue += !!b.rescue; seen.sleep += b.asleep > 11;
     }
   }
 }

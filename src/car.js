@@ -1,7 +1,7 @@
 // The open-top car: paint and decorations per mood. Side view, driving to the right.
 (function (root) {
   const { INK, px, line, disc, rows } = root.Sprites;
-  const EXT = 11, FWD = 11, W = 156 + EXT + FWD, H = 84, ROAD = 80, SILL = 50, R = Math.round;
+  const EXT = 11, FWD = 11, W = 156 + EXT + FWD, TOP = 12, H = 84 + TOP, ROAD = 80, SILL = 50, R = Math.round;
   const WHEELS = [28, 113 + FWD - 1], AXLE = 72;
   // paint: a body, b lower half, t trim, rim: wheel colour
   const PAINT = {
@@ -42,6 +42,10 @@
     rows(c, ['.kkk', 'kkkk', 'kkk.', '.kkk', '..k.', '...k'], { k }, x - gap, y); rows(c, ['.kkk.', 'kkkkk', '.kkkk', 'kkkk.', '.kk..'], { k }, x + 5 + gap, y);
   };
   BOOT.sad = (c, s) => {                                      // a wilted rose in a bucket
+    if (s.bloom > 0.4) {                                      // the rain has stopped: it stands up and flowers
+      px(c, '#6b7391', 12, 42, 10, 8); px(c, '#8f98b8', 11, 41, 12, 2); line(c, '#3f9d5a', 16, 41, 16, 27); px(c, '#3f9d5a', 17, 35, 4, 2); px(c, '#3f9d5a', 12, 32, 4, 2);
+      disc(c, '#e5383b', 16, 24, s.bloom > 0.7 ? 5 : 3); disc(c, '#ff7d87', 16, 23, 2); px(c, '#ffd23f', 16, 23); return;
+    }
     px(c, '#6b7391', 12, 42, 10, 8); px(c, '#8f98b8', 11, 41, 12, 2);
     line(c, '#4a6b52', 16, 41, 15, 32); line(c, '#4a6b52', 15, 32, 10, 29); px(c, '#4a6b52', 17, 36, 3, 2);
     disc(c, '#8a2c45', 9, 31, 2); px(c, '#b04a64', 8, 30, 2); if ((s.t % 3) < 1.2) px(c, '#8a2c45', 8, 34 + Math.floor((s.t % 3) * 6), 2);
@@ -61,17 +65,21 @@
     xmas: (c, s) => { for (let x = 28; x < 112; x += 6) { const y = 53 + (x % 12 ? 2 : 0); px(c, '#1f7a4d', x, y - 1, 6); px(c, (x / 6 + Math.floor(s.beat)) % 2 ? ['#ffe14d', '#7bdff2', '#5cd6a0'][(x / 6) % 3 | 0] : '#ffffff', x + 2, y, 2, 2); } disc(c, '#1f7a4d', 73, 63, 4); disc(c, '#a81f28', 73, 63, 2); px(c, '#ffe14d', 72, 66, 3, 2); },
   };
 
-  SIDE.sad = (c, s) => { broken(c, '#c9d2ea', 70, 57, s.cry > 0.5 ? 1 : 0); for (let i = 0; i < 7; i++) { const x = 20 + i * 17, y = 53 + ((i * 5 + s.t * 5) % 14); px(c, '#6f86b8', x, y, 1, 2); } };
+  SIDE.sad = (c, s) => { if (s.bloom >= 1) { rows(c, ['.kk.kk.', 'kwkkkkk', 'kkkkkkk', '.kkkkk.', '..kkk..', '...k...'], { k: '#ff6f91', w: '#ffd0de' }, 70, 56); return; }       // mended
+    broken(c, '#c9d2ea', 70, 57, s.cry > 0.5 ? 1 : 0); for (let i = 0; i < 7; i++) { const x = 20 + i * 17, y = 53 + ((i * 5 + s.t * 5) % 14); px(c, '#6f86b8', x, y, 1, 2); } };
   // sad songs carry their own weather: a small rain cloud above the car. s.cry 0..1 sets how hard it pours
   function rain(c, s) {
     const n = Math.round((3 + 57 * s.cry ** 1.5) * s.on);
     for (let i = 0; i < n; i++) { const v = 85 + (i % 4) * 14, y = 9 + (i * 37 + s.t * v) % 70, x = 12 + (i * 53) % 124 - (y - 9) * 0.12; px(c, i % 3 ? '#8fb8ea' : '#cfe6ff', x, y, 1, 3); if (y > 74) { px(c, '#cfe6ff', x - 1, 78); px(c, '#cfe6ff', x + 2, 77); } }
   }
   function cloud(c, s) {
+    if (s.bloom >= 1) return;
+    c.globalAlpha = 1 - (s.bloom || 0); c.save(); c.translate((s.bloom || 0) * 60, 0);
     const flash = s.cry > 0.75 && s.kick > 0.75, sway = Math.round(Math.sin(s.t * 0.8) * 2);
     const lo = flash ? '#c9d6f5' : '#5a6180', hi = flash ? '#ffffff' : '#7a82a3';
     for (const [x, y, r] of [[34, 7, 5], [48, 5, 6], [64, 5, 7], [82, 5, 7], [98, 5, 6], [112, 7, 5]]) disc(c, lo, x + sway, y, r + 3, Math.min(r, 5));
     for (const [x, y, r] of [[47, 3, 4], [63, 2, 5], [81, 3, 5], [97, 3, 4]]) disc(c, hi, x + sway, y, r + 2, 2);
+    c.restore(); c.globalAlpha = 1;
   }
 
   // Oblique view from slightly above and ahead: a point on the far side sits DX right of and DY above the near one.
@@ -199,5 +207,5 @@
   function plaster(c) {                                       // a sticking plaster on the wing: strip with a white dotted pad in the middle
     rows(c, ['.oooolwwwwwloooo.', 'ooooolwhwhwlooooo', 'ohoholwwwwwlohoho', 'ooooolwhwhwlooooo', '.ddddlwwwwwldddd.'], { o: '#ffc48c', d: '#eba869', h: '#d98f55', l: '#d98f55', w: '#ffffff' }, 122, 55);
   }
-  root.Car = { EXT, HIT, pole, plaster, bay, lid, W, H, ROAD, SILL, rain, cloud, bench, noPetrol, rope, back, boot, front, glass, lights, wheels, road };
+  root.Car = { EXT, TOP, HIT, pole, plaster, bay, lid, W, H, ROAD, SILL, rain, cloud, bench, noPetrol, rope, back, boot, front, glass, lights, wheels, road };
 })(window);

@@ -96,5 +96,34 @@ async function lookup(title, artist, fetchFn = fetch) {
   return out;
 }
 
-const api = { isSad, isKnownSad, isBroad, fromText, isStrong, lookup, cleanTitle, cleanArtist, fold };
+// The title is a riddle ("a b c d x y z (song 24)") but the channel is the artist: go through the artist's own songs and
+// take the one whose name hides in the title, or whose length is exactly this. Returns { title, artist, store, mood }.
+const shelves = new Map();
+async function byArtist(title, artist, duration, fetchFn = fetch) {
+  const a = cleanArtist(artist), me = glue(a); if (me.length < 2) return null;
+  if (!shelves.has(me)) {
+    const songs = [];
+    for (const country of ['VN', 'US']) {
+      const r = await fetchFn(`https://itunes.apple.com/search?term=${encodeURIComponent(a)}&entity=song&attribute=artistTerm&limit=150&country=${country}`, { signal: AbortSignal.timeout(9000) });
+      if (r.ok) songs.push(...((await r.json()).results || []).filter((x) => glue(x.artistName).startsWith(me)));
+      if (songs.length) break;
+    }
+    if (shelves.size > 60) shelves.clear();
+    shelves.set(me, songs);
+  }
+  const raw = fold(title), tokens = raw.split(/[^\p{L}\p{N}]+/u).filter(Boolean), inside = [...raw.matchAll(/[\[(]([^\])]*)[\])]/g)].map((m) => m[1].split(/[^\p{L}\p{N}]+/u)).flat();
+  const runs = new Set(tokens); for (let i = 0; i < tokens.length; i++) for (let j = i + 2; j <= Math.min(tokens.length, i + 6); j++) runs.add(tokens.slice(i, j).join(''));
+  let best = null;
+  for (const x of shelves.get(me)) {
+    const name = glue(cleanTitle(x.trackName).replace(/\b(ft|feat)\b.*/i, '')), off = duration ? Math.abs(x.trackTimeMillis / 1000 - duration) : 99;
+    if (name.length < 2 || name === me) continue;
+    const named = runs.has(name), score = (named ? 2 : 0) + (named && inside.includes(name) ? 1.5 : 0) + (off <= 1.2 ? 2 : off <= 4 ? 1.2 : 0) + (named && name.length > 5 ? 1 : 0);
+    if (score > (best ? best.score : 0)) best = { score, title: x.trackName, artist: x.artistName, store: x.primaryGenreName };
+    else if (best && score === best.score && glue(best.title) !== glue(x.trackName)) best.tie = true;
+  }
+  if (!best || best.score < 2 || (best.tie && best.score < 3)) return null;
+  return { ...best, mood: match(STORE, best.store.toLowerCase()) };
+}
+
+const api = { byArtist, isSad, isKnownSad, isBroad, fromText, isStrong, lookup, cleanTitle, cleanArtist, fold };
 if (typeof module !== 'undefined') module.exports = api;

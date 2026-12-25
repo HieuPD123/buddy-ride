@@ -218,6 +218,9 @@
     lantern: { hands: (a) => [-10, -8, 11 + R(2 * a.sway), -19], draw(c, a) { const x = 13 + R(3 * a.sway); line(c, '#7a5a24', 11 + R(2 * a.sway), -20, x, -26); disc(c, '#ffb02e', x, -27, 4, 3); px(c, '#fff0b0', x - 1, -28, 3, 3); px(c, '#e5383b', x - 2, -31, 5); px(c, '#e5383b', x - 2, -23, 5); } },
     tissue: { hands: (a) => [-10, -8, 7 + R(Math.sin(a.t * 5)), -14], draw(c, a) { const x = 5 + R(Math.sin(a.t * 5)); px(c, '#ffffff', x, -20, 6, 5); px(c, '#d5e3f2', x, -16, 6); px(c, '#ffffff', x + 1, -21, 3); } },
     umbrella: { hands: () => [-10, -8, 9, -13], draw(c) { line(c, '#8a8fa8', 9, -10, 9, -30); for (let i = 0; i < 6; i++) { const w = [3, 7, 10, 12, 13, 14][i]; px(c, i > 3 ? '#39405e' : '#4d577d', 8 - w, -35 + i, w * 2); } px(c, '#6b769f', 2, -33, 4); for (const x of [-6, 1, 8, 15]) px(c, '#39405e', x, -29, 3); px(c, '#8a8fa8', 8, -37, 1, 2); } },
+    hearts: { hands: () => [-6, -27, 6, -27], draw(c, a) { const y = -38 - R(Math.abs(Math.sin(a.beat * Math.PI)) * 2); for (const [k, d] of [[INK, 1], ['#ff5d8f', 0]]) { px(c, k, -4 - d, y - d, 4 + d * 2, 4 + d * 2); px(c, k, 1 - d, y - d, 4 + d * 2, 4 + d * 2); px(c, k, -3 - d, y + 2 - d, 7 + d * 2, 3 + d * 2); px(c, k, -1 - d, y + 4 - d, 3 + d * 2, 3 + d * 2); } px(c, '#ffd0de', -3, y + 1, 1, 2); } },
+    snap: { hands: (a) => { const r = Math.floor(a.beat) % 2; return [-12, r ? -9 : -16, 12, r ? -16 : -9]; }, draw(c, a) { const r = Math.floor(a.beat) % 2 ? 1 : -1; if (a.beat % 1 < 0.3) for (const [i, j] of [[0, -6], [4, -4], [-4, -4]]) px(c, '#ffe9ad', r * 12 + i, -16 + j, 2, 2); } },
+    crossed: { hands: () => [4, -5, -4, -4], draw() {} },
     glow: { hands: (a) => { const s = R(4 * Math.sin(a.beat * 3.1416)); return [-12 + s, -20, 12 + s, -20]; },
       draw(c, a) { const h = INST.glow.hands(a), s = R(3 * Math.sin(a.beat * 3.1416)); line(c, a.glow, h[0], h[1], h[0] - 2 + s, h[1] - 9, 2); line(c, a.col, h[2], h[3], h[2] + 2 + s, h[3] - 9, 2); } },
   };

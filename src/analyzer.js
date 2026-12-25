@@ -122,7 +122,7 @@
         mid: loud ? this.pMid.norm(eMid, dt) : 0,
         high: loud ? this.pHigh.norm(eHigh, dt) : 0,
         bpm: this.bpm, conf: this.conf, phase: beats - Math.floor(beats), silent: this.silent,
-        stats: this.stats, energy: this.energy(),
+        stats: this.stats, energy: this.energy(), bands: { total, bass: eBass, high: eHigh, drums: fs + fh, vocal },
       };
     }
     // How energetic the music really is (0 = tender, 1 = party), unlike `intensity`, which is relative to the song.
