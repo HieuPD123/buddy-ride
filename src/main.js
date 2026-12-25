@@ -21,6 +21,10 @@ const file = () => path.join(app.getPath('userData'), 'settings.json');
 let cfg = { show: true, autoHide: true, cruise: false, online: true, mood: 'auto', carSize: 1.6, carPos: null, sad: [], notSad: [] };
 const save = () => { try { fs.writeFileSync(file(), JSON.stringify(cfg)); } catch (e) { log('save failed', e.message); } };
 
+// a desktop toy should never throw error boxes at people: write problems down and carry on
+const note = (m) => { log(m); try { fs.appendFileSync(path.join(app.getPath('userData'), 'errors.log'), `${new Date().toISOString()} ${m}\n`); } catch { /* nowhere to write */ } };
+process.on('uncaughtException', (e) => note(e.stack || String(e)));
+
 let win, tray, media, quitting = false, dragging = null;
 let track = null, playing = false, mediaOk = false, detected = null, base = null, clock = null, shown = false, hideTimer = null, leaveTimer = null;
 
@@ -30,7 +34,9 @@ function metrics() {                        // whole device pixels per art pixel
   const n = Math.max(1, Math.round(cfg.carSize * d.scaleFactor)), w = ART.w * n / d.scaleFactor, h = ART.h * n / d.scaleFactor;
   return { d, w: Math.ceil(w), h: Math.ceil(h) + HEAD, cssW: w, cssH: h };
 }
+const alive = () => !!win && !win.isDestroyed() && !quitting;       // timers and events can outlive the window
 function place() {
+  if (!alive()) return;
   const m = metrics(), a = m.d.workArea;
   let x = a.x + a.width - m.w, y = a.y + a.height - m.h;        // flush with the edge, so the car drives in from off screen
   if (cfg.carPos) { x = Math.min(Math.max(cfg.carPos.x, a.x), a.x + a.width - m.w); y = Math.min(Math.max(cfg.carPos.y, a.y), a.y + a.height - m.h); }
@@ -38,15 +44,15 @@ function place() {
   cruiseX = x; dir = x + m.w / 2 > a.x + a.width / 2 ? -1 : 1;   // face the open side of the screen
   send('layout', { w: m.cssW, h: m.cssH, dir });
 }
-let cruiseX = 0, dir = -1, speed = 0;
+let cruiseX = 0, dir = -1, speed = 0, cruiseTimer = null;
 function cruise() {                          // optional: actually drive along the screen, turning round at the edges
-  if (!cfg.cruise || !shown || dragging || !speed) return;
+  if (!alive() || !cfg.cruise || !shown || dragging || !speed) return;
   const m = metrics(), a = m.d.workArea, max = a.x + a.width - m.w;
   cruiseX += dir * speed / 30;
   if (cruiseX <= a.x || cruiseX >= max) { cruiseX = Math.min(Math.max(cruiseX, a.x), max); dir = cruiseX <= a.x ? 1 : -1; send('dir', dir); }
   win.setBounds({ x: Math.round(cruiseX), y: win.getBounds().y, width: m.w, height: m.h });
 }
-const send = (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); };
+const send = (ch, v) => { if (alive() && !win.webContents.isCrashed()) win.webContents.send(ch, v); };
 
 function createWindow() {
   win = new BrowserWindow({
@@ -59,7 +65,10 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); setShow(false); } });
-  win.webContents.on('did-finish-load', () => { place(); pushState(); refresh(); });
+  win.webContents.on('did-finish-load', () => { shown = false; place(); pushState(); refresh(); });
+  // if the page or the window dies, bring the car back instead of leaving an invisible app
+  win.webContents.on('render-process-gone', (_e, d) => { if (quitting) return; note('page gone: ' + d.reason); setTimeout(() => alive() && win.loadFile(path.join(__dirname, 'overlay.html')), 1000); });
+  win.on('closed', () => { win = null; shown = false; clearInterval(dragging); dragging = null; if (!quitting) setTimeout(() => { if (!win && !quitting) createWindow(); }, 1000); });
   if (DEBUG) win.webContents.on('console-message', (e) => console.log('[page]', e.message));
   win.loadFile(path.join(__dirname, 'overlay.html'));
 }
@@ -74,17 +83,17 @@ function refresh() {                        // decide whether the band should be
   if (cfg.show && (active || !cfg.autoHide)) reveal(true);
   else if (!cfg.show) reveal(false);
   else if (shown) hideTimer = setTimeout(() => reveal(false), LINGER);
-  if (win && !win.webContents.isLoading()) {
+  if (alive() && !win.webContents.isCrashed() && !win.webContents.isLoading()) {
     const want = cfg.show && active;        // user-gesture flag is required by getDisplayMedia
     win.webContents.executeJavaScript(`window.listen(${want})`, true).catch((e) => log('listen', e.message));
   }
   updateTray();
 }
 function reveal(on) {
-  if (on === shown) return;
+  if (on === shown || !alive()) return;
   shown = on; clearTimeout(leaveTimer);
   if (on) { place(); win.showInactive(); win.setAlwaysOnTop(true, 'screen-saver'); send('visible', true); }
-  else { send('visible', false); leaveTimer = setTimeout(() => win.hide(), 1500); }
+  else { send('visible', false); leaveTimer = setTimeout(() => alive() && win.hide(), 1500); }
 }
 function setShow(v) { cfg.show = v; save(); refresh(); }
 
@@ -177,7 +186,7 @@ function updateTray() {
 // ---------- app ---------------------------------------------------------------------------
 app.on('second-instance', () => setShow(true));
 app.on('window-all-closed', () => {});
-app.on('before-quit', () => { quitting = true; if (media) media.kill(); });
+app.on('before-quit', () => { quitting = true; for (const t of [cruiseTimer, dragging]) clearInterval(t); for (const t of [hideTimer, leaveTimer]) clearTimeout(t); if (media) media.kill(); });
 app.whenReady().then(() => {
   try { cfg = { ...cfg, ...JSON.parse(fs.readFileSync(file(), 'utf8')) }; } catch { /* first run */ }
   cfg.show = true;
@@ -186,19 +195,21 @@ app.whenReady().then(() => {
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '../assets/tray.png')));
   tray.on('click', () => setShow(!cfg.show));
   createWindow(); updateTray(); watchMedia();
-  screen.on('display-metrics-changed', () => { if (win) place(); });
-  screen.on('display-removed', () => { if (win) place(); });
+  screen.on('display-metrics-changed', place);
+  screen.on('display-removed', place);
 
-  ipcMain.on('solid', (_e, v) => { if (!dragging) win.setIgnoreMouseEvents(!v, { forward: true }); });
+  ipcMain.on('solid', (_e, v) => { if (alive() && !dragging) win.setIgnoreMouseEvents(!v, { forward: true }); });
   ipcMain.on('speed', (_e, v) => { speed = Math.min(120, Math.max(0, Number(v) || 0)); });
-  setInterval(cruise, 33);
-  ipcMain.on('menu', () => menu().popup({ window: win }));
+  cruiseTimer = setInterval(cruise, 33);
+  ipcMain.on('menu', () => alive() && menu().popup({ window: win }));
   ipcMain.on('mood', (_e, m) => { if (cfg.mood === 'auto' && MOODS.some((x) => x[0] === m)) { detected = m; log('mood', m, 'from sound'); updateTray(); } });
   ipcMain.on('drag', (_e, on) => {
     clearInterval(dragging); dragging = null;
+    if (!alive()) return;
     if (!on) { const b = win.getBounds(); if (moved) { cfg.carPos = { x: b.x, y: b.y }; save(); place(); } return; }
     const c = screen.getCursorScreenPoint(), b = win.getBounds(); moved = false;
     dragging = setInterval(() => {
+      if (!alive()) return;
       const p = screen.getCursorScreenPoint();
       if (!moved && Math.hypot(p.x - c.x, p.y - c.y) < 5) return;
       moved = true; win.setBounds({ ...b, x: b.x + p.x - c.x, y: b.y + p.y - c.y });
