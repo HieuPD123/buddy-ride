@@ -77,7 +77,8 @@
   // Oblique view from slightly above and ahead: a point on the far side sits DX right of and DY above the near one.
   const DX = 6, DY = 13, far = (k) => Math.round(DX * k / DY);
   const mix = (h, t, q) => '#' + [1, 3, 5].map((i) => R(parseInt(h.slice(i, i + 2), 16) * (1 - q) + t * q).toString(16).padStart(2, '0')).join('');
-  const nose = (y) => (y < 54 ? 123 + (y - SILL) * 5 : y < 57 ? 142 + (y - 54) * 2 : y > 69 ? 147 : 148);        // where the front ends on row y
+  const NOSE = 136 + FWD;                                     // x of the near front corner; everything at the front hangs on it
+  const nose = (y) => (y < 54 ? 123 + (y - SILL) * 5 : y < 57 ? 142 + (y - 54) * 2 : y > 69 ? NOSE : NOSE + 1);        // where the front ends on row y
   const bonnetY = (x) => { let y = SILL; while (y < 57 && nose(y) <= x) y++; return y; };
   const bootY = (x) => (x > 9 - EXT ? SILL : 60 - EXT - x);
   function back(c, mood) {                                    // everything behind the passengers: far wall, dashboard, lids
@@ -86,9 +87,11 @@
     for (let k = DY; k >= 0; k--) {                           // from the far edge to the near one
       const o = far(k), shine = k === DY ? edge : k === 6 ? mix(p.a, 255, 0.34) : top;
       for (let x = 7 - EXT; x < 25; x++) px(c, x === 13 - EXT && k > 1 && k < DY ? mix(p.a, 0, 0.12) : shine, x + o, bootY(x) - k, 1, 2);
-      px(c, mix(p.b, 0, 0.18), 136 + o, 57 - k, 1, 13);       // the nose, facing forward
-      if (k > 2 && k < 11) { px(c, INK, 136 + o, 60 - k, 1, 5); if (k % 2) px(c, '#cfd6ea', 136 + o, 60 - k, 1, 5); }
-      if (k > 10) px(c, '#fff6c8', 136 + o, 58 - k, 1, 6);
+      // the front face: upper half in the body colour, grille between the lamps, lower half darker
+      const fx = NOSE + o;
+      px(c, mix(p.a, 0, 0.2), fx, 57 - k, 2, 5); px(c, mix(p.b, 0, 0.28), fx, 61 - k, 2, 9);
+      if (k > 2 && k < 10) { px(c, INK, fx, 59 - k, 2, 6); px(c, '#cfd6ea', fx, 60 - k, 2, 1); px(c, '#8a8fa8', fx, 62 - k, 2, 1); }
+      if (k > 10) { px(c, '#fff6c8', fx, 58 - k, 2, 6); px(c, '#ffe27a', fx, 63 - k, 2, 1); }
       px(c, '#aab3cc', 139 + FWD + o, 67 - k, 3, 3);                // bumper wraps round to the far side
       for (let x = 118; x < 137 + FWD; x++) px(c, shine, x + o, bonnetY(x) - k, 1, 2);
     }
@@ -193,6 +196,8 @@
       if (k > 2 && k < DY - 2) line(c, mix(p.a, 0, 0.25), x + sx * 0.2, y + sy * 0.2, x + sx * 0.8, y + sy * 0.8, 2);
     }
   }
-  function plaster(c) { for (const d of [-1, 1]) line(c, '#f2c9a0', 131, 59 - d * 2, 138, 59 + d * 2, 2); px(c, '#fff1dc', 133, 58, 3, 3); }     // sticking plaster on the wing
+  function plaster(c) {                                       // a sticking plaster on the wing: strip with a white dotted pad in the middle
+    rows(c, ['.oooolwwwwwloooo.', 'ooooolwhwhwlooooo', 'ohoholwwwwwlohoho', 'ooooolwhwhwlooooo', '.ddddlwwwwwldddd.'], { o: '#ffc48c', d: '#eba869', h: '#d98f55', l: '#d98f55', w: '#ffffff' }, 122, 55);
+  }
   root.Car = { EXT, HIT, pole, plaster, bay, lid, W, H, ROAD, SILL, rain, cloud, bench, noPetrol, rope, back, boot, front, glass, lights, wheels, road };
 })(window);
