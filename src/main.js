@@ -80,8 +80,11 @@ const pushState = () => send('state', { playing, clock, chorus: clock && lyrics.
 function refresh() {                        // decide whether the band should be on screen, and whether to listen
   const active = playing || !mediaOk;
   clearTimeout(hideTimer);
-  if (cfg.show && (active || !cfg.autoHide)) reveal(true);
+  const peek = peekUntil - Date.now();
+  if (cfg.show && (active || !cfg.autoHide)) { peekUntil = 0; reveal(true); }
+  else if (cfg.show && peek > 0) { reveal(true); hideTimer = setTimeout(refresh, peek + 50); }       // asked for by hand
   else if (!cfg.show) reveal(false);
+  else if (shown && peekUntil) { peekUntil = 0; reveal(false); }
   else if (shown) hideTimer = setTimeout(() => reveal(false), LINGER);
   if (alive() && !win.webContents.isCrashed() && !win.webContents.isLoading()) {
     const want = cfg.show && active;        // user-gesture flag is required by getDisplayMedia
@@ -95,7 +98,13 @@ function reveal(on) {
   if (on) { place(); win.showInactive(); win.setAlwaysOnTop(true, 'screen-saver'); send('visible', true); }
   else { send('visible', false); leaveTimer = setTimeout(() => alive() && win.hide(), 1500); }
 }
-function setShow(v) { cfg.show = v; save(); refresh(); }
+// Asking for the car always brings it out, music or not; without music it parks for a while and leaves again.
+let peekUntil = 0, lastClick = 0;
+function setShow(v) { cfg.show = v; peekUntil = v ? Date.now() + LINGER : 0; save(); refresh(); }
+function trayClick() {                      // go by what is on screen, not by a hidden setting; a double click counts once
+  if (Date.now() - lastClick < 500) return;
+  lastClick = Date.now(); setShow(!shown);
+}
 
 const trackKey = (t) => `${t.title}\n${t.artist}`;
 function toggleSad() {                       // remembered per song
@@ -160,7 +169,7 @@ function menu() {
   const items = [
     { label: track && playing ? `♪ ${track.title}`.slice(0, 48).replace(/&/g, '&&') : 'Chưa có nhạc', enabled: false },
     { type: 'separator' },
-    { label: 'Hiện xe nhạc', type: 'checkbox', checked: cfg.show, click: () => setShow(!cfg.show) },
+    { label: 'Hiện xe nhạc', type: 'checkbox', checked: shown, click: () => setShow(!shown) },
     { label: 'Phong cách', submenu: [
       { label: 'Tự động' + (cfg.mood === 'auto' && auto && playing ? ` (${auto[1].replace(/&/g, '&&')})` : ''), type: 'radio', checked: cfg.mood === 'auto', click: () => setMood('auto') }, { type: 'separator' },
       ...MOODS.map(([id, label]) => ({ label: label.replace(/&/g, '&&'), type: 'radio', checked: cfg.mood === id, click: () => setMood(id) }))] },
@@ -193,7 +202,8 @@ app.whenReady().then(() => {
   // System sound only. The mandatory video track is our own window, never the screen, and is stopped at once.
   session.defaultSession.setDisplayMediaRequestHandler((req, cb) => cb({ video: req.frame, audio: 'loopback' }));
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '../assets/tray.png')));
-  tray.on('click', () => setShow(!cfg.show));
+  tray.on('click', trayClick);
+  if (DEBUG) app.emit('buddy-tray', tray);       // lets the tests click the icon
   createWindow(); updateTray(); watchMedia();
   screen.on('display-metrics-changed', place);
   screen.on('display-removed', place);

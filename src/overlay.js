@@ -96,6 +96,7 @@ function loop(t) {
 let leave;
 buddy.on('visible', (v) => {
   clearTimeout(leave); $('wrap').classList.toggle('in', v);
+  if (v && !state.playing) showTag('🎧 Bật nhạc lên là đi nha!');
   if (v && !visible) { visible = true; last = performance.now(); requestAnimationFrame(loop); }
   if (v && band.tow) band.returned();
   band.tow = !v && (band.empty > 0 || band.crash > 0);           // stranded: something off screen pulls the car away
