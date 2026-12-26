@@ -4,6 +4,13 @@ Mẫu chuẩn là **Nhạc buồn** (bản 1.1.1): đầu bài nhẹ, tăng dầ
 
 Dấu ⭐ là ý của chủ dự án. Còn lại là gợi ý, thích thì giữ, không thích thì xóa.
 
+## Đã xong ở bản 1.7
+
+- [x] ⭐ Hậu credit kịp diễn khi danh sách phát chuyển bài liền nhau
+- [x] ⭐ Kéo xe được cả lúc xe đang chạy và sau khi xe đi rồi quay lại
+- [x] ⭐ Chỉnh độ trong suốt: Ctrl + lăn chuột trên xe, hoặc trong menu
+- [x] ⭐ Menu chuột phải tự đóng khi bấm ra chỗ khác
+
 ## Đã xong ở bản 1.6
 
 - [x] ⭐ Điệp khúc nghe trực tiếp từ nhạc, lời có mốc thời gian chỉ để phụ
@@ -32,7 +39,7 @@ Dấu ⭐ là ý của chủ dự án. Còn lại là gợi ý, thích thì gi�
 ## 2. Còn phải thử
 
 - [ ] Spotify web và trình duyệt Chrome
-- [ ] Kéo xe bằng chuột, bấm từng mục trong menu khay
+- [ ] Bấm từng mục trong menu khay
 - [ ] Bài không có mốc lời (ví dụ "Chúng Ta Của Hiện Tại"): cao trào đoán theo độ to có đúng không
 - [ ] Chạy trên một máy Windows khác
 

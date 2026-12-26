@@ -1,5 +1,5 @@
 const { contextBridge, ipcRenderer } = require('electron');
-const IN = ['state', 'visible', 'layout', 'dir'], OUT = ['solid', 'menu', 'drag', 'mood', 'speed', 'over', 'heard', 'sound'];
+const IN = ['state', 'visible', 'layout', 'dir', 'see', 'hand'], OUT = ['solid', 'menu', 'drag', 'mood', 'speed', 'over', 'heard', 'sound', 'see'];
 contextBridge.exposeInMainWorld('buddy', {
   on: (ch, fn) => { if (IN.includes(ch)) ipcRenderer.on(ch, (_e, v) => fn(v)); },
   send: (ch, v) => { if (OUT.includes(ch)) ipcRenderer.send(ch, v); },

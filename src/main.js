@@ -11,6 +11,7 @@ const log = (...a) => DEBUG && console.log(...a);
 const MOODS = [['pop', 'Pop'], ['rock', 'Rock / Metal'], ['edm', 'EDM / Remix'], ['hiphop', 'Hip-hop / Rap'], ['chill', 'Lo-fi / Chill'],
   ['sad', 'Nhạc buồn'], ['ballad', 'Ballad / Acoustic'], ['jazz', 'Jazz / Blues / R&B'], ['classical', 'Cổ điển'], ['tropical', 'Latin / Reggae'], ['viet', 'Bolero / Dân ca'], ['xmas', 'Giáng sinh']];
 const SIZES = [[1, 'Nhỏ'], [1.6, 'Vừa'], [2.4, 'Lớn']];
+const SEE = [[1, 'Rõ hoàn toàn'], [0.85, '85%'], [0.7, '70%'], [0.55, '55%'], [0.4, '40%'], [0.25, '25%']];
 const ART = { w: 178, h: 96 }, HEAD = 8;        // the picture in art pixels; HEAD: a little more room for the song title
 const LINGER = 20000;                       // stay on screen this long after the music stops
 
@@ -19,7 +20,7 @@ app.setAppUserModelId('buddy.ride');
 app.disableHardwareAcceleration();          // a 240x120 canvas needs no GPU, and this saves a lot of memory
 
 const file = () => path.join(app.getPath('userData'), 'settings.json');
-let cfg = { show: true, autoHide: true, cruise: false, online: true, mood: 'auto', carSize: 1.6, carPos: null, sad: [], notSad: [], ai: true };
+let cfg = { show: true, autoHide: true, cruise: false, online: true, mood: 'auto', carSize: 1.6, carPos: null, sad: [], notSad: [], ai: true, see: 1 };
 const save = () => { try { fs.writeFileSync(file(), JSON.stringify(cfg)); } catch (e) { log('save failed', e.message); } };
 
 // a desktop toy should never throw error boxes at people: write problems down and carry on
@@ -43,7 +44,7 @@ function place() {
   if (cfg.carPos) { x = Math.min(Math.max(cfg.carPos.x, a.x), a.x + a.width - m.w); y = Math.min(Math.max(cfg.carPos.y, a.y), a.y + a.height - m.h); }
   win.setBounds({ x: Math.round(x), y: Math.round(y), width: m.w, height: m.h });
   cruiseX = x; dir = x + m.w / 2 > a.x + a.width / 2 ? -1 : 1;   // face the open side of the screen
-  send('layout', { w: m.cssW, h: m.cssH, dir });
+  send('layout', { w: m.cssW, h: m.cssH, dir }); send('see', cfg.see);
 }
 let cruiseX = 0, dir = -1, speed = 0, cruiseTimer = null;
 function cruise() {                          // optional: actually drive along the screen, turning round at the edges
@@ -55,6 +56,15 @@ function cruise() {                          // optional: actually drive along t
 }
 const send = (ch, v) => { if (alive() && !win.webContents.isCrashed()) win.webContents.send(ch, v); };
 
+// Is the pointer on the car? Asked for, not waited for: the mouse messages Electron can forward to a click-through window
+// are not dependable, and without them the car could no longer be grabbed. The page knows which pixels are car.
+let handTimer = null, over = false, grab = false;
+function hand() {
+  if (!alive() || !shown || dragging) return;
+  const p = screen.getCursorScreenPoint(), b = win.getBounds(), x = p.x - b.x, y = p.y - b.y, is = x >= 0 && y >= 0 && x < b.width && y < b.height;
+  if (is || over) send('hand', is ? { x, y } : null);
+  over = is;
+}
 function createWindow() {
   win = new BrowserWindow({
     width: 240, height: 160, show: false, frame: false, transparent: true, resizable: false, movable: false, hasShadow: false,
@@ -62,7 +72,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, backgroundThrottling: false },
   });
   win.setAlwaysOnTop(true, 'screen-saver');
-  win.setIgnoreMouseEvents(true, { forward: true });
+  win.setIgnoreMouseEvents(true); grab = false;
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); setShow(false); } });
@@ -93,11 +103,18 @@ function refresh() {                        // decide whether the band should be
   }
   updateTray();
 }
+// Off duty the window is moved out of sight, never hidden: after hide() and showInactive() Electron leaves the layer that takes
+// the mouse switched off, Windows then swallows every press, and the car cannot be grabbed any more.
+function away() {
+  if (!alive()) return;
+  clearInterval(dragging); dragging = null; grab = false; win.setIgnoreMouseEvents(true);
+  const b = win.getBounds(); win.setBounds({ ...b, x: Math.min(...screen.getAllDisplays().map((d) => d.bounds.x)) - b.width - 200 });
+}
 function reveal(on) {
   if (on === shown || !alive()) return;
   shown = on; clearTimeout(leaveTimer);
-  if (on) { place(); win.showInactive(); win.setAlwaysOnTop(true, 'screen-saver'); send('visible', true); }
-  else { send('visible', false); leaveTimer = setTimeout(() => alive() && win.hide(), 1500); }
+  if (on) { place(); if (!win.isVisible()) win.showInactive(); win.setAlwaysOnTop(true, 'screen-saver'); send('visible', true); }
+  else { send('visible', false); leaveTimer = setTimeout(away, 1500); }
 }
 // Asking for the car always brings it out, music or not; without music it parks for a while and leaves again.
 let peekUntil = 0, lastClick = 0;
@@ -225,6 +242,7 @@ function menu() {
     { label: 'Bài này là... (nhớ luôn)', enabled: !!track, submenu: [
       { label: page(track).pick ? `Để app tự chọn (AI nghe ra: ${(MOODS.find((m) => m[0] === page(track).pick) || ['', '?'])[1].replace(/&/g, '&&')})` : 'Để app tự chọn', type: 'radio', checked: !page(track).mine, click: () => setMine(null) }, { type: 'separator' },
       ...MOODS.map(([id, label]) => ({ label: label.replace(/&/g, '&&'), type: 'radio', checked: page(track).mine === id, click: () => setMine(id) }))] },
+    { label: 'Độ trong suốt (Ctrl + lăn chuột trên xe)', submenu: SEE.map(([v, label]) => ({ label, type: 'radio', checked: v === SEE.reduce((a, [x]) => (Math.abs(x - cfg.see) < Math.abs(a - cfg.see) ? x : a), 1), click: () => { setSee(v); send('see', v); } })) },
     tick('Chạy qua lại trên màn hình', 'cruise', place),
     { label: 'Đưa về góc phải', click: () => { cfg.carPos = null; save(); place(); } },
     { type: 'separator' },
@@ -236,6 +254,8 @@ function menu() {
   items.push({ type: 'separator' }, { label: 'Thoát', click: () => { quitting = true; app.quit(); } });
   return Menu.buildFromTemplate(items);
 }
+let seeTimer = null;
+function setSee(v) { cfg.see = Math.min(1, Math.max(0.2, Number(v) || 1)); clearTimeout(seeTimer); seeTimer = setTimeout(() => { save(); updateTray(); }, 300); }
 function setMood(m) { cfg.mood = m; save(); pushState(); updateTray(); }
 function updateTray() {
   if (!tray) return;
@@ -246,7 +266,7 @@ function updateTray() {
 // ---------- app ---------------------------------------------------------------------------
 app.on('second-instance', () => setShow(true));
 app.on('window-all-closed', () => {});
-app.on('before-quit', () => { quitting = true; for (const t of [cruiseTimer, dragging]) clearInterval(t); for (const t of [hideTimer, leaveTimer]) clearTimeout(t); if (ear) ear.kill(); if (media) media.kill(); });
+app.on('before-quit', () => { quitting = true; for (const t of [cruiseTimer, handTimer, dragging]) clearInterval(t); for (const t of [hideTimer, leaveTimer]) clearTimeout(t); if (ear) ear.kill(); if (media) media.kill(); });
 app.whenReady().then(() => {
   try { cfg = { ...cfg, ...JSON.parse(fs.readFileSync(file(), 'utf8')) }; } catch { /* first run */ }
   cfg.show = true; openBook();
@@ -256,22 +276,24 @@ app.whenReady().then(() => {
   tray.on('click', trayClick);
   if (DEBUG) app.emit('buddy-tray', tray);       // lets the tests click the icon
   createWindow(); updateTray(); watchMedia();
-  screen.on('display-metrics-changed', place);
-  screen.on('display-removed', place);
+  for (const e of ['display-metrics-changed', 'display-removed']) screen.on(e, () => (shown ? place() : away()));
 
-  ipcMain.on('solid', (_e, v) => { if (alive() && !dragging) win.setIgnoreMouseEvents(!v, { forward: true }); });
+  ipcMain.on('solid', (_e, v) => { if (alive() && !dragging && !!v !== grab) { grab = !!v; win.setIgnoreMouseEvents(!grab); } });
+  handTimer = setInterval(hand, 50);
   // the last 40 songs, as numbers only the chorus detector understands; never leaves this computer
   ipcMain.on('heard', (_e, v) => { try { const p = path.join(app.getPath('userData'), 'listening.jsonl'), old = fs.existsSync(p) ? fs.readFileSync(p, 'utf8').split('\n').filter(Boolean) : []; fs.writeFileSync(p, [...old.filter((l, i) => i < old.length - 1 || JSON.parse(l).title !== v.title), JSON.stringify({ at: new Date().toISOString(), ...v })].slice(-40).join('\n') + '\n'); } catch (e) { note('listening log: ' + e.message); } });
   ipcMain.on('sound', (_e, v) => { if (v && v.pcm instanceof Float32Array && v.pcm.length >= 240000 && v.pcm.length <= 480000) sound(String(v.key), v.pcm); });
   ipcMain.on('over', () => { if (cfg.autoHide && !playing && mediaOk) { peekUntil = 0; clearTimeout(hideTimer); reveal(false); } });       // the last scene is over
   ipcMain.on('speed', (_e, v) => { speed = Math.min(120, Math.max(0, Number(v) || 0)); });
   cruiseTimer = setInterval(cruise, 33);
-  ipcMain.on('menu', () => alive() && menu().popup({ window: win }));
+  // opened the way the tray icon does it: the car's own window never has the focus, and such a menu would not close on a click elsewhere
+  ipcMain.on('menu', () => tray && tray.popUpContextMenu(menu()));
   ipcMain.on('mood', (_e, m) => { if (cfg.mood === 'auto' && MOODS.some((x) => x[0] === m)) { detected = m; log('mood', m, 'from sound'); updateTray(); } });
+  ipcMain.on('see', (_e, v) => setSee(v));
   ipcMain.on('drag', (_e, on) => {
     clearInterval(dragging); dragging = null;
     if (!alive()) return;
-    if (!on) { const b = win.getBounds(); if (moved) { cfg.carPos = { x: b.x, y: b.y }; save(); place(); } return; }
+    if (!on) { const b = win.getBounds(); if (moved) { moved = false; cfg.carPos = { x: b.x, y: b.y }; save(); place(); } return; }
     const c = screen.getCursorScreenPoint(), b = win.getBounds(); moved = false;
     dragging = setInterval(() => {
       if (!alive()) return;

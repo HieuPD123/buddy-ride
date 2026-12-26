@@ -10,10 +10,10 @@ Sáu bạn thú pixel ngồi xe mui trần, nằm ở khay hệ thống Windows 
 - **Tắt nhạc là có chuyện.** Dừng ở đoạn thường thì xe hết xăng. Dừng ngay điệp khúc thì xe tông cột điện kiểu hoạt hình, cả nhóm choáng váng, nắp capô bật tung.
 - **Nghe ra điệp khúc.** Tới đoạn cao trào mỗi xe bung một kiểu: rock đứng dậy quất tóc phun lửa, EDM bắn laser, Latin lắc hông giữa hoàng hôn.
 - **Có vịt cứu hộ.** Bật nhạc lại, một chú vịt tới sửa xe hoặc đổ xăng, đi xe và mặc đồ theo đúng thể loại, quẩy ké một đoạn rồi chào về.
-- **Có hậu credit.** Hết bài, mỗi xe có một cảnh kết riêng.
+- **Có hậu credit.** Hết bài, mỗi xe có một cảnh kết riêng, kể cả khi danh sách phát chuyển thẳng sang bài sau.
 - **AI nghe nhạc.** Bài nào không tra ra thể loại thì app tự nghe rồi đoán, nhớ luôn cho lần sau. Đoán sai thì sửa trong menu, nó học theo gu của bạn. Tất cả chạy trên máy.
 - **12 phong cách.** Pop, Rock, EDM, Hip-hop, Lo-fi, Nhạc buồn, Ballad, Jazz/R&B, Cổ điển, Latin, Bolero/Dân ca và Giáng sinh, mỗi kiểu có xe, đồ mặc và điệu nhảy riêng.
-- **Không cản việc.** Bấm chuột quanh xe vẫn trúng cửa sổ bên dưới. Kéo xe để đổi chỗ, bấm vào một bạn để bạn ấy thả tim.
+- **Không cản việc.** Bấm chuột quanh xe vẫn trúng cửa sổ bên dưới. Kéo xe để đổi chỗ, giữ Ctrl và lăn chuột trên xe để chỉnh độ trong suốt, bấm vào một bạn để bạn ấy thả tim.
 
 Vịt cứu hộ theo thể loại:
 
@@ -23,7 +23,7 @@ Cảnh hậu credit của 12 xe:
 
 ![Hậu credit của 12 xe](docs/endings.png)
 
-Chuột phải vào icon ở khay để đổi phong cách, kích cỡ, cho xe chạy dọc màn hình hoặc sửa thể loại của bài đang nghe.
+Chuột phải vào xe hoặc icon ở khay để đổi phong cách, kích cỡ, độ trong suốt, cho xe chạy dọc màn hình hoặc sửa thể loại của bài đang nghe.
 
 ## Chạy từ mã nguồn
 

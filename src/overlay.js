@@ -85,15 +85,16 @@ function pickMood() {                        // only when neither the title nor 
   const m = heard && (state.broad || (!state.mood && state.sad)) ? refineMood(heard, f.energy, state.sad, band.mood, f.stats) : heard;
   if (!m) return;
   votes = votes.m === m ? { m, n: votes.n + 1 } : { m, n: 1 };
-  if (votes.n >= (CALM.includes(m) ? 2 : 3) && m !== band.mood) { band.setMood(m); buddy.send('mood', m); }
+  if (votes.n >= (CALM.includes(m) ? 2 : 3) && m !== (band.next || band.mood)) { band.setMood(m); buddy.send('mood', m); }
 }
 buddy.on('state', (s) => {
   state = { ...s, known: true };
+  const title = s.track ? [s.track.title, s.track.artist].filter(Boolean).join(' · ') : '', fresh = title && title !== lastTitle;
+  if (fresh) { if (lastTitle && ranOut()) band.finale(); closing = { since: performance.now(), done: false, end: 0, steady: 0, near: -1e9, seen: false }; }       // before the new car is chosen
   // broad genres are settled by pickMood once a few seconds have been heard; until then sad lyrics start the rain right away
   if (s.mood && (!s.auto || !s.broad)) band.setMood(s.mood);
   else if (s.mood || s.sad) band.setMood(refineMood(s.mood || 'ballad', f.stats && f.stats.n > 5 ? f.energy : 0.5, s.sad, band.mood));
-  const title = s.track ? [s.track.title, s.track.artist].filter(Boolean).join(' · ') : '';
-  if (title && title !== lastTitle) { closeDiary(); lastTitle = title; if (part) part.done(); partsDone = 0; nextPart = performance.now() + 7000; votes = { m: null, n: 0 }; ear.reset(); align = new Align(); guessed = null; solvedAt = 0; if (cap) cap.an.reset(); if (!band.crash) band.plaster = false; showTag('♪ ' + title); }
+  if (fresh) { closeDiary(); lastTitle = title; if (part) part.done(); partsDone = 0; nextPart = performance.now() + 7000; votes = { m: null, n: 0 }; ear.reset(); align = new Align(); guessed = null; solvedAt = 0; if (cap) cap.an.reset(); if (!band.crash) band.plaster = false; if (band.end) coming = '♪ ' + title; else showTag('♪ ' + title); }
 });
 function showTag(t) { $('tag').textContent = t; $('tag').classList.add('on'); clearTimeout(tagTimer); tagTimer = setTimeout(() => $('tag').classList.remove('on'), 6000); }
 
@@ -119,6 +120,22 @@ function locate() {
   heardAt = performance.now(); align.hear(pos, cap.an.level, f.vocal);
   if (m && m.slack && heardAt - solvedAt > 5000) { solvedAt = heardAt; guessed = align.solve(m, m.slack); }
 }
+// The player tells how long the song is, so the last scene need not wait for silence: with songs back to back there is none.
+let closing = { since: 0, done: false, end: 0, steady: 0, near: -1e9, seen: false }, coming = '';
+const ranOut = () => { const now = performance.now(); return closing.seen ? now - closing.near < 4000 : now - closing.since > 90000; };        // skipped half way is not over
+function closeScene() {
+  const now = performance.now(), s = band.section, c = closing;
+  if (s) {
+    const left = (s.end - s.pos) / (state.clock.rate || 1); c.seen = true;
+    if (s.end !== c.end) { c.end = s.end; c.steady = now; }                                     // a live stream keeps growing: it has no end
+    if (left < Math.max(15, s.end * 0.08)) c.near = now;
+    if (left > 30) c.done = false;                                                               // on repeat, or wound back
+    // a song that goes out on its chorus keeps it; one that winds down is left a little earlier
+    const lead = band.chorus.on || band.heat > 0.5 ? 2 : band.inten < 0.5 ? 8.5 : 5;
+    if (!c.done && left < lead && s.end > 45 && now - c.since > 20000 && now - c.steady > 20000) c.done = band.finale();
+    band.closing = c.done && left > 0 && left < 9;                                               // still its own last notes
+  } else band.closing = false;
+}
 // words for what is happening
 const RESCUED = {
   sad: ['🌧️ Tớ tới rồi, đừng khóc...', '🦆 Nín đi, có tớ đây...'], rock: ['🤘 Cứu hộ rock tới đây!', '🎸 Xong! Quẩy tiếp nào!'], pop: ['💖 Fan cứng tới cứu nè!', '✨ Xong rồi, ký tặng tớ đi!'],
@@ -140,6 +157,7 @@ function narrate() {
   const done = !!band.end && band.end.t >= Show.LEN;           // the last scene is over: time to drive home
   if (done && !over) buddy.send('over');
   over = done;
+  if (coming && !band.end) { showTag(coming); coming = ''; }
 }
 let last = 0, told = 0, mishap = '', dir = -1, side = -1;       // dir: 1 drives right, -1 left
 function face(d) { dir = d; canvas.style.transform = d < 0 ? 'scaleX(-1)' : ''; }
@@ -147,7 +165,7 @@ function loop(t) {
   if (!visible) return;
   requestAnimationFrame(loop);
   if (t - last < 30) return;                 // ~30 fps is plenty for pixel art and easy on the CPU
-  const dt = (t - last) / 1000; last = t; locate();
+  const dt = (t - last) / 1000; last = t; locate(); closeScene();
   try { band.frame(dt); } catch (e) { console.log('frame failed: ' + e.stack); }        // one bad frame must not freeze the car
   narrate();
   if (t - told > 250) { told = t; buddy.send('speed', band.speed); }
@@ -169,13 +187,32 @@ buddy.on('dir', face);
 // ---------- mouse: clicks pass through everywhere except on the band itself -----------------
 let solid = false, down = null;
 const at = (e) => { const r = canvas.getBoundingClientRect(); const x = Math.floor((e.clientX - r.left) / r.width * canvas.width); return [dir < 0 ? canvas.width - 1 - x : x, Math.floor((e.clientY - r.top) / r.height * canvas.height)]; };
-const setSolid = (v) => { if (v !== solid) { solid = v; document.body.style.cursor = v ? 'grab' : ''; buddy.send('solid', v); } };
-addEventListener('mousemove', (e) => { if (!down) setSolid(band.solid(...at(e))); });
-document.addEventListener('mouseleave', () => { if (!down) setSolid(false); });
-addEventListener('mousedown', (e) => { if (e.button === 0 && solid) { down = [e.screenX, e.screenY]; buddy.send('drag', true); } });
-addEventListener('mouseup', (e) => {
+const setSolid = (v) => { if (v !== solid) { solid = v; document.body.style.cursor = v ? 'grab' : ''; } buddy.send('solid', v); };
+// a little room around the outline: a moving car is hard to grab by the pixel
+const near = (x, y) => [[0, 0], [-3, 0], [3, 0], [0, -3], [0, 3]].some(([a, b]) => band.solid(x + a, y + b));
+buddy.on('hand', (h) => { if (!down) setSolid(!!h && near(...at({ clientX: h.x, clientY: h.y }))); });       // several times a second while the pointer is over the window
+let see = 1;
+const setSee = (v) => { see = v; document.documentElement.style.setProperty('--see', v); };
+buddy.on('see', setSee);
+addEventListener('wheel', (e) => {                            // Ctrl + wheel on the car: see through it
+  if (!e.ctrlKey) return;
+  e.preventDefault(); const v = Math.round(Math.min(1, Math.max(0.2, see - e.deltaY / 100 * 0.05)) * 1000) / 1000;       // quick notches may arrive as one big one
+  if (v !== see) { setSee(v); buddy.send('see', v); }
+  showTag(`Độ rõ ${Math.round(v * 100)}%`);
+}, { passive: false });
+const press = (e) => { down = [e.screenX, e.screenY]; buddy.send('drag', true); };
+let free = false;                                            // the pointer was last seen on the car with no button held
+addEventListener('mousedown', (e) => { if (e.button === 0 && solid) press(e); });
+function letGo(e) {
+  if (!down && e.button === 0 && solid && free) down = [e.screenX, e.screenY];
   if (!down) return;
   const still = Math.hypot(e.screenX - down[0], e.screenY - down[1]) < 5; down = null; buddy.send('drag', false);
   if (still) { const n = band.poke(...at(e)); if (n) showTag(n + ' ♥'); }
+}
+addEventListener('mouseup', letGo);
+addEventListener('mousemove', (e) => {
+  if (down) { if (!(e.buttons & 1)) letGo(e); }              // released where we could not see it
+  else if (e.buttons === 1 && solid && free) press(e);       // Windows may keep the press itself from a window that never has the focus
+  free = !e.buttons;
 });
 addEventListener('contextmenu', (e) => { e.preventDefault(); buddy.send('menu'); });

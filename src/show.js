@@ -3,7 +3,7 @@
   const { INK, px, line, disc } = root.Sprites, R = Math.round;
 
   // --- after the last note: the car rolls to a halt, then one little scene per style, then home. Seconds since the end.
-  const GAG = 1.6, LEN = GAG + 8;
+  const GAG = 1.6, LEN = GAG + 8, CUT = GAG + 5.4;            // CUT: enough of it when the next song is already playing
 
   function flame(c, x, base, h, t) {
     for (let i = 0; i < h; i += 2) {
@@ -39,5 +39,5 @@ const x0 = x + Math.sin(i * 0.3 + t * 17 + x) * (0.5 + 1.8 * u);
     if (p <= 0) return;
     for (let b = 0; b < 6; b++) { const rx = 86 - b * 2.5, ry = 58 - b * 2.5; for (let i = 0; i <= 240 * p; i++) { const a = Math.PI * (1 + i / 240); px(c, BANDS[b], 78 + Math.cos(a) * rx, 56 + Math.sin(a) * ry, 3, 3); } }
   }
-  root.Show = { GAG, LEN, flame, mane, charred, rainbow };
+  root.Show = { GAG, LEN, CUT, flame, mane, charred, rainbow };
 })(window);

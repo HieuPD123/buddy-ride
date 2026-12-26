@@ -80,6 +80,8 @@
     out.drawImage(tmp.canvas, 0, 0);
   }
 
+  const HUSH = { loud: false, silent: 99, vocal: 0, intensity: 0, bass: 0, mid: 0, high: 0, bpm: 0, conf: 0, phase: 0 };
+
   class Band {
     constructor(canvas) {
       canvas.width = W; canvas.height = H;
@@ -92,7 +94,9 @@
       this.buddies = KEYS.map((k, i) => ({ key: k, i, mood: 'pop', swap: -1, blink: 2 + i * 0.7, hitL: 0, hitR: 0, strum: 0, fret: 0, hop: 0, puff: 0, stand: 0 }));
     }
     setMood(m) {
-      if (!MOODS[m] || m === this.mood) return;
+      if (!MOODS[m]) return;
+      if (this.end && this.end.t < Show.LEN && this.drove) { this.next = m; return; }      // the old car finishes its last scene first
+      this.next = null; if (m === this.mood) return;
       this.mood = m; for (let i = 0; i < 6; i++) this.emit('star', 20 + i * 20, 52);
       this.buddies.forEach((b, i) => { b.swap = i * 0.13; });
     }
@@ -105,6 +109,8 @@
     }
     solid(x, y) { return x >= 0 && y >= 0 && x < W && y < H && this.g.getImageData(x, y, 1, 1).data[3] > 40; }
     push(f) {                                                // audio features, ~60 times per second
+      this.sound = f.loud || f.silent < 1.2;
+      if (this.end) f = HUSH;                                // the last scene does not dance to the next song
       this.f = f;
       if (f.kick) { this.kick = 1; this.hit('kick'); }
       if (f.snare) { this.snare = 1; this.hit('snare'); }
@@ -123,7 +129,7 @@
     step(dt) {
       const f = this.f, live = f.loud || f.silent < 1.2, M = MOODS[this.mood];
       this.asleep = live ? 0 : this.asleep + dt;
-      if (this.end) this.end.t += dt;
+      if (this.end) { this.end.t += dt; if (this.next && this.end.t >= Show.LEN) this.setMood(this.next); }
       this.t += dt;
       const hold = !live && this.drove && !this.crash && !this.end && (this.asleep < (this.left > 0 && this.paused !== false ? 0.6 : 1.6));      // nobody has noticed yet
       this.on += ((live || hold ? 1 : 0) - this.on) * clamp(dt * 4);
@@ -182,8 +188,8 @@
       } else if (this.dry) this.dry += dt;
       else if (this.drove && !this.end && this.asleep > 0.6) {
         if (this.left > 0 && this.paused !== false) { if (this.hot < 4) this.crash = dt; else this.dry += dt; }
-        else if (this.asleep > (this.left > 0 ? 7 : 1)) this.end = { t: 0 };         // a long silence in mid-song is probably the end too
-      } else if (this.end) { if (live) this.end = null; else this.scene(dt); }
+        else if (this.asleep > (this.left > 0 ? 7 : 1)) this.end = { t: 0, soft: this.left > 0 };         // a long silence in mid-song is probably the end too
+      } else if (this.end) { if (this.sound && (this.end.soft || this.end.t >= Show.LEN || (this.end.t >= Show.CUT && !this.closing))) this.ride(); else this.scene(dt); }
       if (this.dry) {                                        // cough, roll to a halt, wait for the chick with the can
         if (this.dry < 2.4) { if (Math.random() < dt * 9) this.emit('soot', 4 - EXT, 69); } else if (Math.random() < dt * 1.6) this.emit('steam', 128 + Math.random() * 16, 44);
         if (live && !this.rescue) { if (this.dry > 1.2) this.rescue = { t: 0, kind: 'petrol' }; else this.dry = 0; }
@@ -219,8 +225,11 @@
       if (gift && r.t > 4 && r.t < 9 && Math.random() < dt * (this.mood === 'sad' ? 1.6 : 4)) { this.emit(gift, Rescue.place({ ...r, beat: this.beat }) + 36, 50); const q = this.fx[this.fx.length - 1]; q.vx = (Math.random() - 0.4) * 60; q.vy = -52; q.life = 1.5; }
       if (r.t > Rescue.LEN) this.rescue = null;
     }
+    // The song is over although something is still to be heard: its own last seconds, or already the next song.
+    finale() { if (this.end || !this.drove || this.crash || this.dry || this.rescue) return !!this.end; this.end = { t: 0 }; return true; }
+    ride() { this.end = null; this.drove = false; this.asleep = 0; this.hot = 9; if (this.next) this.setMood(this.next); }           // off again, in the next song's car
     // towed off and brought back later: mended out of sight
-    returned() { this.crash = 0; this.end = null; this.dry = 0; this.leaving = false; this.drove = false; this.rescue = null; this.tow = false; this.hot = 9; this.asleep = 0; }
+    returned() { if (this.next) { this.end = null; this.setMood(this.next); } this.crash = 0; this.end = null; this.dry = 0; this.leaving = false; this.drove = false; this.rescue = null; this.tow = false; this.hot = 9; this.asleep = 0; }
 
     // heard live by the overlay; the test pages put a map in section.chorus instead
     get chorus() {
