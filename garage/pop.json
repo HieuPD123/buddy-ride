@@ -1,0 +1,7 @@
+{
+  "name": "Xe kẹo ngọt",
+  "for": ["pop"],
+  "paint": { "body": "#ff6fa3", "lower": "#e04c86", "trim": "#ffffff", "rim": "#ffe14d", "seat": "#fff0f6" },
+  "boot": "gifts",
+  "side": "hearts"
+}

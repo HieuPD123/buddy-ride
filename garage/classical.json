@@ -1,0 +1,7 @@
+{
+  "name": "Xe nhạc viện",
+  "for": ["classical"],
+  "paint": { "body": "#2f2a3d", "lower": "#1f1b2b", "trim": "#ffd23f", "rim": "#f2efe6", "seat": "#a02c40" },
+  "boot": "cello",
+  "side": "gilding"
+}

@@ -1,7 +1,7 @@
 // The band: moods, choreography, particles and the frame loop.
 (function (root) {
   const { INK, px, line, rows, disc, SPECIES, BODY, HAT, NECK, INST, face, sadEars, limb } = root.Sprites;
-  const Car = root.Car, { W, H, SILL, EXT, TOP, HIT } = Car, Rescue = root.Rescue, Show = root.Show, Acts = root.Acts;
+  const Car = root.Car, { W, H, SILL, EXT, TOP, HIT } = Car, Rescue = root.Rescue, Show = root.Show, Acts = root.Acts, Garage = root.Garage;
   const R = Math.round, PI = Math.PI, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
   // seats: x, feet y. The far row sits higher so every face stays visible; the penguin drives.
@@ -86,7 +86,7 @@
     constructor(canvas) {
       canvas.width = W; canvas.height = H;
       this.g = canvas.getContext('2d', { willReadFrequently: true });
-      this.speed = 0; this.dist = 0; this.mood = 'pop'; 
+      this.speed = 0; this.dist = 0; this.mood = 'pop'; this.car = null;          // car: this one, whatever the garage says
       this.t = 0; this.beat = 0; this.bpm = 110; this.on = 0; this.asleep = 0;
       this.f = { loud: false, silent: 99, vocal: 0, intensity: 0.5, bass: 0, mid: 0, high: 0, bpm: 0, conf: 0, phase: 0 };
       this.kick = this.snare = this.hat = 0; this.vocal = 0; this.inten = 0.5; this.energy = 0.3; this.cry = 0; this.wail = 0; this.riseT = 0; this.section = null; this.drove = false; this.end = null; this.dry = 0; this.heat = 0; this.fire = 0; this.build = 0; this.teary = false; this.S = { t: 0, beat: 0, kick: 0, heat: 0, build: 0, on: 0, energy: 0, dist: 0, after: -1, was: -1, took: false, band: this }; this.swell = 0; this.roused = false; this.leaving = false; this.tow = false; this.crash = 0; this.hot = 9; this.left = 0; this.lost = 0; this.rescue = null; this.plaster = false; this.cheer = 0; this.eq = Array(8).fill(0);
@@ -443,8 +443,8 @@
 
     frame(dt) {
       this.step(Math.min(dt, 0.1));
-      const g = this.g, m = this.mood, c = this.layer || (this.layer = mk(W, H)), t = this.paint || (this.paint = mk(W, H)), k = this.edge || (this.edge = mk(W, H));
-      const s = { t: this.t, beat: this.beat, kick: this.kick, eq: this.eq, on: this.on, energy: this.energy, cry: this.cry, bloom: this.mood === 'sad' ? clamp(this.after / 2.4) : 0 };
+      const g = this.g, m = this.mood, v = this.car || Garage.of(m), own = !!v.shape, c = this.layer || (this.layer = mk(W, H)), t = this.paint || (this.paint = mk(W, H)), k = this.edge || (this.edge = mk(W, H));
+      const s = { t: this.t, beat: this.beat, kick: this.kick, eq: this.eq, on: this.on, energy: this.energy, cry: this.cry, bloom: this.mood === 'sad' ? clamp(this.after / 2.4) : 0, dist: this.dist, heat: this.heat };
       const outlined = (fn, to = c) => {                             // whole-car version of part()
         t.setTransform(1, 0, 0, 1, 0, 0); t.clearRect(0, 0, W, H); t.translate(EXT, TOP); fn(t);
         k.globalCompositeOperation = 'copy'; k.drawImage(t.canvas, 0, 0); k.globalCompositeOperation = 'source-in'; k.fillStyle = INK; k.fillRect(0, 0, W, H);
@@ -456,13 +456,14 @@
       if (s.bloom) Show.rainbow(g, clamp((this.after - 0.9) / 2));
       if (m === 'sad') Car.cloud(g, s);
       const act = Acts[m], S = this.S; if (act && act.behind) act.behind(g, S);
-      Car.road(g, this.dist);
-      outlined((q) => { Car.back(q, m); if (this.crash > HIT) Car.bay(q, this.crash - HIT); }); outlined((q) => Car.boot(q, m, s));
+      if (!own || v.shape.road !== false) Car.road(g, this.dist);
+      if (own && v.shape.under) Garage.draw(g, v, v.shape.under, s);
+      outlined((q) => { Car.back(q, v, s); if (this.crash > HIT && !own) Car.bay(q, this.crash - HIT); }); outlined((q) => Car.boot(q, v, s));
       const far = this.buddies.filter((b) => SPOTS[b.key][1] < SILL), near = this.buddies.filter((b) => !far.includes(b));
       for (const b of far) this.buddy(c, b);
-      outlined((q) => Car.bench(q, m));
+      outlined((q) => Car.bench(q, v));
       for (const b of near) this.buddy(c, b);
-      outlined((q) => Car.front(q, m, s)); if (this.plaster) outlined((q) => Car.plaster(q)); outlined((q) => Car.glass(q)); if (this.crash > HIT) outlined((q) => Car.lid(q, m, this.crash - HIT));
+      outlined((q) => Car.front(q, v, s)); if (this.plaster) outlined((q) => Car.plaster(q)); outlined((q) => Car.glass(q, v, s)); if (this.crash > HIT && !own) outlined((q) => Car.lid(q, v, this.crash - HIT));
       // suspension: the body rides up and down on the beat; low-riders rock nose to tail
       const E = this.energy * this.on, fr = this.beat % 1, low = m === 'hiphop' ? 3.2 : m === 'rock' || m === 'edm' ? 1.6 : 0.8;
       const ride = act && act.body && !this.crash ? act.body(S) : { dx: 0, rise: 0, tilt: 0 };
@@ -471,7 +472,7 @@
       const q = this.crash - HIT, bump = this.crash ? (q < 0 ? R(2 * this.crash / HIT) : R(-1.5 + 3.5 * Math.exp(-7 * q) * Math.cos(q * 16))) : 0;
       const squash = q > 0 && q < 0.5 && this.crash ? Math.max(0, 0.14 * Math.exp(-5 * q) * Math.cos(q * 18)) : 0;       // rubber car
       if (this.crash) Car.pole(g, this.crash, !this.rescue);
-      g.translate(bump, 0); Car.lights(g, m, s); g.translate(-bump, 0);
+      g.translate(bump, 0); Car.lights(g, v, s); g.translate(-bump, 0);
       const jerk = this.dry && this.dry < 2.4 ? R(Math.sin(this.t * 34) * Math.max(0, Math.sin(this.t * 7)) * 1.6) : 0;      // coughing engine
       if (m === 'rock' && this.heat > 0.15) {                // flame throwers behind the car, taking turns with the drums
         const odd = Math.floor(this.beat) % 2, h = (on) => this.heat * (7 + 3 * Math.sin(this.t * 13)) + (on ? 46 : 14) * this.fire;
@@ -482,7 +483,7 @@
         if (!squash) g.drawImage(c.canvas, x, 0, w, H, x + jerk + R(ride.dx) + bump - EXT, rise + o - 1 - TOP, w, H);
       }
       if (squash) { const w = R(W * (1 - squash)), h = R(H * (1 + squash * 0.7)); g.drawImage(c.canvas, 0, 0, W, H, bump - EXT + W - w, 72 - R((72 + TOP) * h / H), w, h); }
-      g.translate(bump, 0); Car.wheels(g, m, this.dist / 6, squash ? (x) => R((x + EXT) * (1 - squash) + W * squash) - EXT : undefined); g.translate(-bump, 0);
+      g.translate(bump, 0); Car.wheels(g, v, this.dist / 6, squash ? (x) => R((x + EXT) * (1 - squash) + W * squash) - EXT : undefined); g.translate(-bump, 0);
       if (m === 'sad') Car.rain(g, s);
       if (this.rescue) {
         const r = { ...this.rescue, mood: this.mood, beat: this.beat, energy: this.energy, time: this.t, eq: this.eq }, x = R(Rescue.place(r));

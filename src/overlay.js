@@ -1,4 +1,4 @@
-/* global Analyzer, Align, Chorus, Band, Show, moodFromSound, refineMood, buddy */
+/* global Analyzer, Align, Chorus, Band, Garage, Show, moodFromSound, refineMood, buddy */
 const $ = (id) => document.getElementById(id), canvas = $('c'), band = new Band(canvas);
 const QUIET = { loud: false, silent: 99, vocal: 0, intensity: 0, bass: 0, mid: 0, high: 0, bpm: 0, conf: 0, phase: 0 };
 let state = { playing: false, mood: null, auto: true }, visible = false, tagTimer, lastTitle = '';
@@ -29,28 +29,8 @@ async function start() {
 }
 function stop() {
   clearInterval(timer); timer = null;
-  if (part) part.done();
   if (cap) { cap.stream.getTracks().forEach((t) => { t.onended = null; t.stop(); }); cap.ctx.close(); cap = null; }
   band.push(QUIET);
-}
-// Ten seconds of sound for the listener: once the song has got going, then twice more further in. Only for songs it does
-// not know yet; the samples go to the local listener process and are dropped.
-let part = null, partsDone = 0, nextPart = 0;
-function sample(now) {
-  if (!state.listen || !cap || !f.loud || part || partsDone >= 3 || now < nextPart) return;
-  const { ctx, src } = cap, node = ctx.createScriptProcessor(8192, 2, 1), want = Math.ceil(ctx.sampleRate * 10), buf = new Float32Array(want), key = state.listen; let n = 0;
-  const done = () => { node.onaudioprocess = null; try { src.disconnect(node); } catch { /* capture already gone */ } node.disconnect(); part = null; };
-  part = { key, done };
-  node.onaudioprocess = (e) => {
-    const l = e.inputBuffer.getChannelData(0), r = e.inputBuffer.numberOfChannels > 1 ? e.inputBuffer.getChannelData(1) : l;
-    for (let i = 0; i < l.length && n < want; i++) buf[n++] = (l[i] + r[i]) / 2;
-    if (state.listen !== key || !state.playing) return done();
-    if (n < want) return;
-    done(); partsDone++; nextPart = performance.now() + 20000;
-    const k = ctx.sampleRate / 48000, pcm = k === 1 ? buf : Float32Array.from({ length: 480000 }, (_, i) => { const p = i * k, j = Math.floor(p), u = p - j; return buf[j] * (1 - u) + (buf[j + 1] || 0) * u; });
-    buddy.send('sound', { key, pcm });
-  };
-  src.connect(node); node.connect(ctx.destination);           // it outputs silence
 }
 const lin = (a) => { for (let i = 0; i < a.length; i++) a[i] = a[i] > -120 ? 10 ** (a[i] / 20) : 0; return a; };
 let f = QUIET, lastDbg = 0;
@@ -62,7 +42,6 @@ function tick() {
   if (now - notedAt > 1000 && f.loud && lastTitle) { notedAt = now; const r = ear.raw[ear.raw.length - 1]; if (r) diary.push([band.section ? Math.round(band.section.pos) : -1, ...r.map((v) => Math.round(v)), +(ear.info.above || 0).toFixed(2), +(ear.info.jump || 0).toFixed(2), +f.vocal.toFixed(1), ear.on ? 1 : 0]); if (state.chorus) diaryMap = { slack: state.chorus.slack, chorus: state.chorus.chorus }; if (diary.length % 30 === 0) saveDiary(); }
   // unknown genre: dance with restraint rather than party to what may be a sad song
   band.push(state.playing || !state.known ? (state.mood ? f : { ...f, energy: f.energy * 0.65 }) : QUIET);
-  sample(now);
   if (now - lastDbg > 2000) {
     lastDbg = now; pickMood();
     const s = f.stats; console.log(`db ${f.db.toFixed(0)} bpm ${f.bpm.toFixed(1)} conf ${f.conf.toFixed(2)} voc ${f.vocal.toFixed(2)} int ${f.intensity.toFixed(2)} energy ${f.energy.toFixed(2)} | cent ${s.cent.toFixed(2)} bass ${s.bass.toFixed(2)} perc ${s.perc.toFixed(2)} | mood ${band.mood}`);
@@ -87,6 +66,7 @@ function pickMood() {                        // only when neither the title nor 
   votes = votes.m === m ? { m, n: votes.n + 1 } : { m, n: 1 };
   if (votes.n >= (CALM.includes(m) ? 2 : 3) && m !== (band.next || band.mood)) { band.setMood(m); buddy.send('mood', m); }
 }
+buddy.on('garage', ({ cars, picks }) => { Garage.cars = cars; Garage.picks = picks; });
 buddy.on('state', (s) => {
   state = { ...s, known: true };
   const title = s.track ? [s.track.title, s.track.artist].filter(Boolean).join(' · ') : '', fresh = title && title !== lastTitle;
@@ -94,7 +74,7 @@ buddy.on('state', (s) => {
   // broad genres are settled by pickMood once a few seconds have been heard; until then sad lyrics start the rain right away
   if (s.mood && (!s.auto || !s.broad)) band.setMood(s.mood);
   else if (s.mood || s.sad) band.setMood(refineMood(s.mood || 'ballad', f.stats && f.stats.n > 5 ? f.energy : 0.5, s.sad, band.mood));
-  if (fresh) { closeDiary(); lastTitle = title; if (part) part.done(); partsDone = 0; nextPart = performance.now() + 7000; votes = { m: null, n: 0 }; ear.reset(); align = new Align(); guessed = null; solvedAt = 0; if (cap) cap.an.reset(); if (!band.crash) band.plaster = false; if (band.end) coming = '♪ ' + title; else showTag('♪ ' + title); }
+  if (fresh) { closeDiary(); lastTitle = title; votes = { m: null, n: 0 }; ear.reset(); align = new Align(); guessed = null; solvedAt = 0; if (cap) cap.an.reset(); if (!band.crash) band.plaster = false; if (band.end) coming = '♪ ' + title; else showTag('♪ ' + title); }
 });
 function showTag(t) { $('tag').textContent = t; $('tag').classList.add('on'); clearTimeout(tagTimer); tagTimer = setTimeout(() => $('tag').classList.remove('on'), 6000); }
 

@@ -102,11 +102,12 @@ ok(G.cleanTitle('A x B - Some Song (LYRIC) AMV FOO BAR', 2) === 'A x B - Some So
     const good = hit / Math.max(1, hit + miss), bad = wrong * 0.05;
     ok((hit + miss === 0 || good > 0.72) && bad < 5, `live chorus, ${name} heard ${(good * 100).toFixed(0)}%, ${bad.toFixed(1)} s false, starts after ${late.join(' / ')} s`);
   } }
-{ // learning from corrections: alike songs follow, others stay
-  const { Taste } = require('../src/taste.js'), D = 512, moods = ['pop', 'sad'], vec = (seed, near, k) => { let x = seed; const r = () => ((x = (x * 48271) % 2147483647) / 2147483647 - 0.5), v = Array.from({ length: D }, () => r()); return Taste.mean([near ? v.map((q, i) => q * k + near[i] * 12) : v]); };
-  const head = { moods, mu: Array(D).fill(0), b: [1, 0], W: [Array(D).fill(0), Array(D).fill(0)] }, a1 = vec(5), a2 = vec(9, a1, 0.35), far = vec(77), t = new Taste(head, {}), was = [a1, a2, far].map((e) => t.judge(e).pick).join();
-  t.book.one = { e: Taste.pack(a1), mine: 'sad' }; const now = [a1, a2, far].map((e) => t.judge(e).pick).join(), back = Taste.unpack(Taste.pack(a1)).reduce((s, x, i) => s + x * a1[i], 0);
-  ok(was === 'pop,pop,pop' && now === 'sad,sad,pop' && back > 0.995, `one correction: ${was} -> ${now}, kept to ${(back * 100).toFixed(1)}%`); }
+{ // the garage: every vehicle that ships is sound, and nonsense is refused in words
+  const Garage = require('../src/garage.js'), fs = require('fs'), dir = __dirname + '/../garage/', read = (f) => JSON.parse(fs.readFileSync(dir + f, 'utf8')), files = fs.readdirSync(dir).filter((f) => f.endsWith('.json'));
+  const wrong = files.filter((f) => Garage.check(read(f), f.slice(0, -5)).length); ok(!wrong.length && Garage.STYLES.every((m) => files.includes(m + '.json')), `garage: ${files.length} vehicles, wrong: ${wrong.join() || 'none'}`);
+  const good = read('pop.json'), own = { ...good, shape: { front: [['rect', 'body', 0, 50, 140, 20, { bob: 1 }], ['art', 5, 5, ['a.', '.a'], { a: 'ink' }], ['disc', '#ffffff', 5, 5, 3, { scroll: 50 }], ['line', 'trim', 0, 0, 9, 9, 2]], wheels: [], road: false } };
+  const no = { 'not an object': [], 'no paint': { name: 'x' }, 'colour name': { ...good, paint: { ...good.paint, body: 'red' } }, 'unknown part': { ...good, side: 'constructor' }, 'unknown key': { ...good, script: 'x' }, 'broken shape': { ...good, side: [['rect', 'body', 0, 0, 1e9, 4]] }, 'letter without colour': { ...good, side: [['art', 0, 0, ['ab'], { a: 'ink' }]] }, 'unknown move': { ...good, side: [['disc', 'body', 1, 1, 1, { fly: 1 }]] }, 'no front': { ...good, shape: { back: [] } }, 'too much': { ...good, side: Array(500).fill(['rect', 'body', 0, 0, 1, 1]) } };
+  const passed = Object.keys(no).filter((k) => !Garage.check(no[k], 'x').length); ok(!Garage.check(own, 'own').length && !passed.length && Garage.check(good, '../x').length === 1, `garage: own shape accepted, let through by mistake: ${passed.join() || 'none'}`); }
 ok(G.isBroad('rock', 'Alternative') && !G.isBroad('rock', 'Metal') && !G.isBroad('jazz', 'Jazz'), 'broad genres');
 ok(G.cleanTitle('SƠN TÙNG M-TP | LẠC TRÔI | OFFICIAL MUSIC VIDEO') === 'SƠN TÙNG M-TP', 'cleanTitle keeps first part');
 const shelf = { results: [['2 4', 199], ['3 1 0 7 (feat. X)', 235], ['id T41104 (feat. 267)', 200], ['Crush 2', 120], ['SSD', 420]].map(([trackName, s]) => ({ trackName, artistName: 'W/n', trackTimeMillis: s * 1000, primaryGenreName: 'Pop' })) }, fake = async () => ({ ok: true, json: async () => shelf });

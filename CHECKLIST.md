@@ -4,6 +4,12 @@ Mẫu chuẩn là **Nhạc buồn** (bản 1.1.1): đầu bài nhẹ, tăng dầ
 
 Dấu ⭐ là ý của chủ dự án. Còn lại là gợi ý, thích thì giữ, không thích thì xóa.
 
+## Đã xong ở bản 2.0
+
+- [x] ⭐ Garage: chọn xe cho từng thể loại, xem thử mọi hoạt ảnh
+- [x] ⭐ Mỗi xe một file dữ liệu, AI thêm xe mà không phải đọc code
+- [x] ⭐ Bỏ AI nghe nhạc cho nhẹ máy, giữ phần nghe ra điệp khúc
+
 ## Đã xong ở bản 1.7
 
 - [x] ⭐ Hậu credit kịp diễn khi danh sách phát chuyển bài liền nhau
@@ -53,8 +59,8 @@ Ghi vào đây để sửa một lượt: tên bài, đang ra xe gì, đáng l�
 
 ## 4. Để sau
 
-- [x] ⭐ AI nghe và đánh giá thể loại lần đầu nghe bài, nhớ lại, học theo gu (đúng 72% trên ca sĩ chưa từng nghe, luật cũ 20%)
-- [ ] Dạy thêm cho AI: Ballad (28%), Giáng sinh (54%) và Pop (58%) còn yếu
-- [ ] Gom mỗi thể loại vào một file riêng, thể loại mới làm biến thể của xe gốc
+- [ ] Xe không phải ô tô: máy bay, tàu vũ trụ, tàu ngầm (file xe đã hỗ trợ hình dáng riêng)
+- [ ] Sự cố riêng cho từng loại xe thay cho hết xăng và tông cột
+- [ ] Khung chat AI ngay trong app để thêm xe
 - [ ] Thay script PowerShell bằng chương trình nhỏ hơn, giảm nhịp phân tích và vẽ
 - [ ] Cân nhắc chuyển sang Tauri (Rust)

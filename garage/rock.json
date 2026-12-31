@@ -1,0 +1,7 @@
+{
+  "name": "Xe lửa cháy",
+  "for": ["rock"],
+  "paint": { "body": "#3a3244", "lower": "#251f2e", "trim": "#e5383b", "rim": "#c9c9dd", "seat": "#8a1c28" },
+  "boot": "amp",
+  "side": "flames"
+}

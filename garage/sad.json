@@ -1,0 +1,7 @@
+{
+  "name": "Xe đen ngày mưa",
+  "for": ["sad"],
+  "paint": { "body": "#3a3843", "lower": "#24222b", "trim": "#7f8aa8", "rim": "#aeb7cc", "seat": "#666e90" },
+  "boot": "rose",
+  "side": "brokenheart"
+}

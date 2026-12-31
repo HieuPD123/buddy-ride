@@ -1,10 +1,10 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, screen, session, utilityProcess } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, screen, session, shell } = require('electron');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const genre = require('./genre.js');
 const lyrics = require('./lyrics.js');
-const { Taste } = require('./taste.js');
+const Garage = require('./garage.js');
 
 const DEBUG = !!process.env.BUDDY_DEBUG;
 const log = (...a) => DEBUG && console.log(...a);
@@ -20,7 +20,7 @@ app.setAppUserModelId('buddy.ride');
 app.disableHardwareAcceleration();          // a 240x120 canvas needs no GPU, and this saves a lot of memory
 
 const file = () => path.join(app.getPath('userData'), 'settings.json');
-let cfg = { show: true, autoHide: true, cruise: false, online: true, mood: 'auto', carSize: 1.6, carPos: null, sad: [], notSad: [], ai: true, see: 1 };
+let cfg = { show: true, autoHide: true, cruise: false, online: true, mood: 'auto', carSize: 1.6, carPos: null, sad: [], notSad: [], see: 1, garage: {} };       // garage: { style: vehicle }, only where it is not the style's own car
 const save = () => { try { fs.writeFileSync(file(), JSON.stringify(cfg)); } catch (e) { log('save failed', e.message); } };
 
 // a desktop toy should never throw error boxes at people: write problems down and carry on
@@ -76,7 +76,7 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); setShow(false); } });
-  win.webContents.on('did-finish-load', () => { shown = false; place(); pushState(); refresh(); });
+  win.webContents.on('did-finish-load', () => { shown = false; place(); pushGarage(); pushState(); refresh(); });
   // if the page or the window dies, bring the car back instead of leaving an invisible app
   win.webContents.on('render-process-gone', (_e, d) => { if (quitting) return; note('page gone: ' + d.reason); setTimeout(() => alive() && win.loadFile(path.join(__dirname, 'overlay.html')), 1000); });
   win.on('closed', () => { win = null; shown = false; clearInterval(dragging); dragging = null; if (!quitting) setTimeout(() => { if (!win && !quitting) createWindow(); }, 1000); });
@@ -86,7 +86,7 @@ function createWindow() {
 
 // ---------- state -------------------------------------------------------------------------
 let heardWords = null, known = true;        // known: false while a song could not be placed at all
-const pushState = () => send('state', { playing, listen: wantsEar() ? trackKey(track) : null, clock, chorus: clock && lyrics.chorusFor(heardWords, clock.end), mood: cfg.mood === 'auto' ? (base && base.mood) : cfg.mood, broad: !!(base && base.broad), teary: !!(heardWords && heardWords.sad - heardWords.happy >= 2.4), sad: (base && base.sad) || 0, auto: cfg.mood === 'auto', track });
+const pushState = () => send('state', { playing, clock, chorus: clock && lyrics.chorusFor(heardWords, clock.end), mood: cfg.mood === 'auto' ? (base && base.mood) : cfg.mood, broad: !!(base && base.broad), teary: !!(heardWords && heardWords.sad - heardWords.happy >= 2.4), sad: (base && base.sad) || 0, auto: cfg.mood === 'auto', track });
 
 function refresh() {                        // decide whether the band should be on screen, and whether to listen
   const active = playing || !mediaOk;
@@ -125,59 +125,30 @@ function trayClick() {                      // go by what is on screen, not by a
 }
 
 const trackKey = (t) => `${t.title}\n${t.artist}`;
-// ---------- the listener: judges a song the first time it is heard, remembers, and learns from corrections -----------------
-const PARTS = 3, bookFile = () => path.join(app.getPath('userData'), 'songs.json');
-let taste = null, ear = null, earRest = null, bookTimer = null;
+// ---------- songs the owner has put in the right place ---------------------------------------------------------------
+const bookFile = () => path.join(app.getPath('userData'), 'songs.json');
+let book = {}, bookTimer = null;             // { song: { mine: style } }
 function openBook() {
-  try { const head = JSON.parse(fs.readFileSync(path.join(__dirname, '../assets/ai/head.json'), 'utf8')); let book = {}; try { book = JSON.parse(fs.readFileSync(bookFile(), 'utf8')); } catch { /* first run */ } taste = new Taste(head, book); } catch (e) { note('listener not available: ' + e.message); }
+  try { const old = JSON.parse(fs.readFileSync(bookFile(), 'utf8')); for (const k in old) if (old[k] && MOODS.some((m) => m[0] === old[k].mine)) book[k] = { mine: old[k].mine }; } catch { /* first run */ }
 }
-function saveBook() {
-  clearTimeout(bookTimer); bookTimer = setTimeout(() => {
-    const keys = Object.keys(taste.book); if (keys.length > 1500) for (const k of keys.filter((k) => !taste.book[k].mine).slice(0, keys.length - 1500)) delete taste.book[k];
-    try { fs.writeFileSync(bookFile(), JSON.stringify(taste.book)); } catch (e) { note('songs: ' + e.message); }
-  }, 800);
-}
-const page = (t) => (taste && t && taste.book[trackKey(t)]) || {};
-const wantsEar = () => !!(cfg.ai && taste && track && playing && !(clock && clock.end < 45) && (page(track).n || 0) < PARTS);
-function sound(key, pcm) {                   // 10 s of the song, from the overlay
-  if (!taste || !track || key !== trackKey(track)) return;
-  clearTimeout(earRest);
-  if (!ear) {
-    ear = utilityProcess.fork(path.join(__dirname, 'ear.js'), [], { serviceName: 'Buddy Ride listener' }); const mine = ear;
-    ear.on('message', (m) => {
-      clearTimeout(earRest); earRest = setTimeout(() => { if (ear) ear.kill(); ear = null; }, 12000);              // gives its memory back
-      if (m.error) return note('listener: ' + m.error);
-      const p = taste.book[m.id] || (taste.book[m.id] = {}), n = p.n || 0, e = p.e ? Taste.unpack(p.e).map((x, d) => x * n + m.e[d]) : m.e;
-      p.e = Taste.pack(Taste.mean([e])); p.n = n + 1; const v = taste.judge(Taste.unpack(p.e)); p.pick = v.pick; p.sure = +v.sure.toFixed(2); log('listener', n + 1, JSON.stringify(v.odds)); saveBook();
-      if (track && m.id === trackKey(track)) { if (again) again(); pushState(); }
-    });
-    ear.on('exit', () => { if (ear === mine) ear = null; });
-  }
-  ear.postMessage({ id: key, pcm });
-}
+function saveBook() { clearTimeout(bookTimer); bookTimer = setTimeout(() => { try { fs.writeFileSync(bookFile(), JSON.stringify(book)); } catch (e) { note('songs: ' + e.message); } }, 800); }
+const page = (t) => (t && book[trackKey(t)]) || {};
 function setMine(m) {                        // the owner knows best; m null: let the app decide again
-  const k = trackKey(track); if (taste) { const p = taste.book[k] || (taste.book[k] = {}); if (m) p.mine = m; else delete p.mine; saveBook(); }
+  const k = trackKey(track); if (m) book[k] = { mine: m }; else delete book[k]; saveBook();
   cfg.sad = cfg.sad.filter((x) => x !== k); cfg.notSad = cfg.notSad.filter((x) => x !== k); save(); identify(track);
 }
-let again = null;                            // decide once more with what is known now
 let job = 0;
 async function identify(t) {
   const id = ++job, sadTitle = genre.isSad(t.title), never = cfg.notSad.includes(trackKey(t));
-  let words = null, found = null; heardWords = null; again = () => { if (id === job && found) set(found.mood, found.why, found.store); };
+  let words = null, found = null; heardWords = null;
   const set = (mood, why, store) => {
     if (id !== job) return;
     found = { mood, why, store };
     // party remixes, classical, Christmas and bolero keep their own car whatever the words say
     const broad = genre.isBroad(mood, store), sad = never || !(broad || !mood) ? 0 : genre.isKnownSad(t.title) ? 9 : lyrics.sadLimit(words, sadTitle);
-    const p = page(t); let final = mood, open = broad || !mood, by = why;
-    if (p.mine) { final = p.mine; open = false; by = 'the owner'; }
-    else if (open && !sad && cfg.ai && p.e) {                 // nobody knows for certain: ask the listener (again, it may have learnt since)
-      const v = taste.judge(Taste.unpack(p.e)); let pick = v.pick;
-      if (pick === 'sad' && words && !never && v.sure < 0.75) pick = 'ballad';                       // it sounds sad, but the words are not
-      if (pick === 'sad' && never) pick = 'ballad';
-      if (v.sure >= (pick === 'xmas' ? 0.75 : p.n < 2 ? 0.6 : 0.34)) { final = pick; open = false; by = `listener ${(v.sure * 100).toFixed(0)}%`; }       // one passage may be just the intro: be surer then
-    }
-    base = { mood: final, broad: open, sad: p.mine ? 0 : sad }; if (!open || !detected) detected = final; why = by;
+    const p = page(t); let final = mood, open = broad || !mood;
+    if (p.mine) { final = p.mine; open = false; why = 'the owner'; }
+    base = { mood: final, broad: open, sad: p.mine ? 0 : sad }; if (!open || !detected) detected = final;
     log('mood', final, why, 'sad limit', sad); pushState(); updateTray();
   };
   if (cfg.sad.includes(trackKey(t))) return set('sad', 'marked by user');
@@ -227,6 +198,43 @@ function watchMedia() {
   media.on('exit', () => { mediaOk = false; playing = false; if (!quitting) { refresh(); setTimeout(watchMedia, 15000); } });
 }
 
+// ---------- garage ------------------------------------------------------------------------
+// Vehicles that come with the app, and those the owner has dropped into a folder of their own. Data only, checked before use.
+let garageWin = null, watcher = null, newsTimer = null, garage = { cars: {}, bad: [] };
+const garageDir = () => path.join(app.getPath('userData'), 'garage');
+function openGarage() {
+  const cars = {}, bad = [];
+  for (const dir of [path.join(__dirname, '../garage'), garageDir()]) {
+    let names = []; try { names = fs.readdirSync(dir).filter((n) => n.endsWith('.json')).sort().slice(0, 200); } catch { /* nobody has added any */ }
+    for (const file of names) {
+      const id = file.slice(0, -5);
+      try {
+        const p = path.join(dir, file); if (fs.statSync(p).size > 200000) throw new Error('file quá lớn (tối đa 200 KB)');
+        const v = JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, '')), why = Garage.check(v, id); if (Object.hasOwn(cars, id)) why.unshift('trùng tên file với xe đã có, hãy đổi tên file');
+        if (why.length) bad.push({ file, why }); else cars[id] = v;
+      } catch (e) { bad.push({ file, why: [e instanceof SyntaxError ? 'không phải JSON hợp lệ: ' + e.message : e.message] }); }
+    }
+  }
+  garage = { cars, bad }; if (bad.length) log('garage', JSON.stringify(bad));
+}
+const picks = () => Object.fromEntries(Object.entries(cfg.garage || {}).filter(([m, id]) => MOODS.some((x) => x[0] === m) && Object.hasOwn(garage.cars, id)));
+const pushGarage = () => send('garage', { cars: garage.cars, picks: picks() });
+function news() {                            // files come in bursts while they are being written
+  clearTimeout(newsTimer); newsTimer = setTimeout(() => { openGarage(); pushGarage(); if (garageWin && !garageWin.isDestroyed()) garageWin.webContents.send('garage-news'); }, 400);
+}
+function watchGarage() { if (watcher || !garageWin) return; try { watcher = fs.watch(garageDir(), news); watcher.on('error', () => { watcher = null; }); } catch { /* no folder yet */ } }
+function showGarage() {
+  if (garageWin) { if (garageWin.isMinimized()) garageWin.restore(); return garageWin.focus(); }
+  openGarage(); pushGarage();
+  garageWin = new BrowserWindow({ width: 960, height: 760, minWidth: 700, minHeight: 540, title: 'Garage · Buddy Ride', backgroundColor: '#2b1d33', autoHideMenuBar: true, icon: path.join(__dirname, '../assets/icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'garage-preload.js'), sandbox: true, contextIsolation: true } });
+  garageWin.removeMenu(); garageWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); garageWin.webContents.on('will-navigate', (e) => e.preventDefault());
+  garageWin.webContents.on('render-process-gone', (_e, d) => { if (quitting) return; note('garage gone: ' + d.reason); if (garageWin) garageWin.destroy(); });
+  garageWin.on('closed', () => { garageWin = null; if (watcher) watcher.close(); watcher = null; });       // nothing of it stays in memory
+  if (DEBUG) garageWin.webContents.on('console-message', (e) => console.log('[garage]', e.message));
+  garageWin.loadFile(path.join(__dirname, 'garage-window.html')); watchGarage();
+}
+
 // ---------- tray --------------------------------------------------------------------------
 function menu() {
   const auto = MOODS.find((m) => m[0] === detected);
@@ -235,19 +243,19 @@ function menu() {
     { label: track && playing ? `♪ ${track.title}`.slice(0, 48).replace(/&/g, '&&') : 'Chưa có nhạc', enabled: false },
     { type: 'separator' },
     { label: 'Hiện xe nhạc', type: 'checkbox', checked: shown, click: () => setShow(!shown) },
+    { label: 'Garage: xem và chọn xe', click: showGarage },
     { label: 'Phong cách', submenu: [
       { label: 'Tự động' + (cfg.mood === 'auto' && auto && playing ? ` (${auto[1].replace(/&/g, '&&')})` : ''), type: 'radio', checked: cfg.mood === 'auto', click: () => setMood('auto') }, { type: 'separator' },
       ...MOODS.map(([id, label]) => ({ label: label.replace(/&/g, '&&'), type: 'radio', checked: cfg.mood === id, click: () => setMood(id) }))] },
     { label: 'Kích cỡ', submenu: SIZES.map(([v, label]) => ({ label, type: 'radio', checked: cfg.carSize === v, click: () => { cfg.carSize = v; save(); place(); } })) },
     { label: 'Bài này là... (nhớ luôn)', enabled: !!track, submenu: [
-      { label: page(track).pick ? `Để app tự chọn (AI nghe ra: ${(MOODS.find((m) => m[0] === page(track).pick) || ['', '?'])[1].replace(/&/g, '&&')})` : 'Để app tự chọn', type: 'radio', checked: !page(track).mine, click: () => setMine(null) }, { type: 'separator' },
+      { label: 'Để app tự chọn', type: 'radio', checked: !page(track).mine, click: () => setMine(null) }, { type: 'separator' },
       ...MOODS.map(([id, label]) => ({ label: label.replace(/&/g, '&&'), type: 'radio', checked: page(track).mine === id, click: () => setMine(id) }))] },
     { label: 'Độ trong suốt (Ctrl + lăn chuột trên xe)', submenu: SEE.map(([v, label]) => ({ label, type: 'radio', checked: v === SEE.reduce((a, [x]) => (Math.abs(x - cfg.see) < Math.abs(a - cfg.see) ? x : a), 1), click: () => { setSee(v); send('see', v); } })) },
     tick('Chạy qua lại trên màn hình', 'cruise', place),
     { label: 'Đưa về góc phải', click: () => { cfg.carPos = null; save(); place(); } },
     { type: 'separator' },
     tick('Tự ẩn khi tắt nhạc', 'autoHide', refresh),
-    tick('AI nghe để đoán thể loại', 'ai', () => { pushState(); if (track) identify(track); }),
     tick('Tra thể loại và lời bài hát trên mạng', 'online', () => track && identify(track)),
   ];
   if (app.isPackaged) items.push({ label: 'Mở cùng Windows', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin, click: (i) => app.setLoginItemSettings({ openAtLogin: i.checked }) });
@@ -266,10 +274,10 @@ function updateTray() {
 // ---------- app ---------------------------------------------------------------------------
 app.on('second-instance', () => setShow(true));
 app.on('window-all-closed', () => {});
-app.on('before-quit', () => { quitting = true; for (const t of [cruiseTimer, handTimer, dragging]) clearInterval(t); for (const t of [hideTimer, leaveTimer]) clearTimeout(t); if (ear) ear.kill(); if (media) media.kill(); });
+app.on('before-quit', () => { quitting = true; for (const t of [cruiseTimer, handTimer, dragging]) clearInterval(t); for (const t of [hideTimer, leaveTimer, newsTimer]) clearTimeout(t); if (media) media.kill(); });
 app.whenReady().then(() => {
   try { cfg = { ...cfg, ...JSON.parse(fs.readFileSync(file(), 'utf8')) }; } catch { /* first run */ }
-  cfg.show = true; openBook();
+  cfg.show = true; openBook(); openGarage();
   // System sound only. The mandatory video track is our own window, never the screen, and is stopped at once.
   session.defaultSession.setDisplayMediaRequestHandler((req, cb) => cb({ video: req.frame, audio: 'loopback' }));
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '../assets/tray.png')));
@@ -282,7 +290,6 @@ app.whenReady().then(() => {
   handTimer = setInterval(hand, 50);
   // the last 40 songs, as numbers only the chorus detector understands; never leaves this computer
   ipcMain.on('heard', (_e, v) => { try { const p = path.join(app.getPath('userData'), 'listening.jsonl'), old = fs.existsSync(p) ? fs.readFileSync(p, 'utf8').split('\n').filter(Boolean) : []; fs.writeFileSync(p, [...old.filter((l, i) => i < old.length - 1 || JSON.parse(l).title !== v.title), JSON.stringify({ at: new Date().toISOString(), ...v })].slice(-40).join('\n') + '\n'); } catch (e) { note('listening log: ' + e.message); } });
-  ipcMain.on('sound', (_e, v) => { if (v && v.pcm instanceof Float32Array && v.pcm.length >= 240000 && v.pcm.length <= 480000) sound(String(v.key), v.pcm); });
   ipcMain.on('over', () => { if (cfg.autoHide && !playing && mediaOk) { peekUntil = 0; clearTimeout(hideTimer); reveal(false); } });       // the last scene is over
   ipcMain.on('speed', (_e, v) => { speed = Math.min(120, Math.max(0, Number(v) || 0)); });
   cruiseTimer = setInterval(cruise, 33);
@@ -290,6 +297,13 @@ app.whenReady().then(() => {
   ipcMain.on('menu', () => tray && tray.popUpContextMenu(menu()));
   ipcMain.on('mood', (_e, m) => { if (cfg.mood === 'auto' && MOODS.some((x) => x[0] === m)) { detected = m; log('mood', m, 'from sound'); updateTray(); } });
   ipcMain.on('see', (_e, v) => setSee(v));
+  const now = () => (cfg.mood !== 'auto' ? cfg.mood : detected);
+  ipcMain.handle('garage', () => ({ ...garage, picks: picks(), styles: MOODS, now: now() }));
+  ipcMain.handle('garage-pick', (_e, mood, id) => {
+    if (MOODS.some((m) => m[0] === mood) && Object.hasOwn(garage.cars, id)) { cfg.garage = { ...cfg.garage, [mood]: id }; if (id === mood) delete cfg.garage[mood]; save(); pushGarage(); }
+    return picks();
+  });
+  ipcMain.handle('garage-folder', () => { try { fs.mkdirSync(garageDir(), { recursive: true }); } catch (e) { note('garage: ' + e.message); } watchGarage(); return shell.openPath(garageDir()); });
   ipcMain.on('drag', (_e, on) => {
     clearInterval(dragging); dragging = null;
     if (!alive()) return;

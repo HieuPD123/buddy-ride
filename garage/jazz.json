@@ -1,0 +1,7 @@
+{
+  "name": "Xe rượu vang",
+  "for": ["jazz"],
+  "paint": { "body": "#8a2447", "lower": "#641533", "trim": "#f2c14e", "rim": "#f2c14e", "seat": "#d9a066" },
+  "boot": "suitcase",
+  "side": "note"
+}

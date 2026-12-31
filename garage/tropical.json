@@ -1,0 +1,7 @@
+{
+  "name": "Xe lướt sóng",
+  "for": ["tropical"],
+  "paint": { "body": "#2ec4b6", "lower": "#fff3dc", "trim": "#ff8c42", "rim": "#ffe27a", "seat": "#ffd9a0" },
+  "boot": "surfboard",
+  "side": "blossoms"
+}

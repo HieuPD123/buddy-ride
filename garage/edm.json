@@ -1,0 +1,8 @@
+{
+  "name": "Xe neon",
+  "for": ["edm"],
+  "paint": { "body": "#3b1f8f", "lower": "#27126a", "trim": "#00e5ff", "rim": "#ff3cac", "seat": "#6a45d8" },
+  "boot": "lightbox",
+  "side": "equalizer",
+  "glow": ["#00e5ff", "#ff3cac", "#39ff14"]
+}

@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><body style="margin:0;background:#6d7f99;font:12px sans-serif;color:#fff"><div id="o" style="display:flex;flex-wrap:wrap"></div>
-<script src="../src/sprites.js"></script><script src="../src/car.js"></script><script src="../src/show.js"></script><script src="../src/rescue.js"></script><script src="../src/acts.js"></script><script src="../src/band.js"></script><script>
+<script src="../src/sprites.js"></script><script src="../src/garage.js"></script><script src="../src/car.js"></script><script src="../src/show.js"></script><script src="../src/rescue.js"></script><script src="../src/acts.js"></script><script src="../src/band.js"></script><script>
 // contact sheet: simulated music, one tile per mood. ?only=rock,pop  ?s=2  ?at=6.3  ?sleep=1  ?stop=5 (music ends 5 s before the picture)  ?bare=1 (empty car)  ?back=3 (music returns 3 s before the picture)  ?chorus=1 | ?sec=50 (a verse) | ?sec=195 (the song is ending)
 const q=new URLSearchParams(location.search),s=+(q.get('s')||2);let sd=9;Math.random=()=>((sd=sd*16807%2147483647)-1)/2147483646;
 for(const m of (q.get('only')||Object.keys(MOODS).join()).split(',')){const c=document.createElement('canvas');c.style.cssText=`width:${Car.W*s}px;image-rendering:pixelated;margin:4px`;o.append(c);

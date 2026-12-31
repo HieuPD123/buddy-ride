@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>soak</title>
-<script src="../src/sprites.js"></script><script src="../src/car.js"></script><script src="../src/show.js"></script><script src="../src/rescue.js"></script><script src="../src/acts.js"></script><script src="../src/band.js"></script><script>
+<script src="../src/sprites.js"></script><script src="../src/garage.js"></script><script src="../src/car.js"></script><script src="../src/show.js"></script><script src="../src/rescue.js"></script><script src="../src/acts.js"></script><script src="../src/band.js"></script><script>
 // Hours of random music, pauses, clicks and style changes, squeezed into seconds. Prints every distinct error.
 const errors = {}, seen = { crash: 0, petrol: 0, credits: 0, gag: 0, wail: 0, sleep: 0, rescue: 0 }; let frames = 0, blank = 0;
 let sd = 7; const rnd = () => ((sd = sd * 16807 % 2147483647) - 1) / 2147483646; Math.random = rnd;

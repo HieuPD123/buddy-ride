@@ -1,0 +1,7 @@
+{
+  "name": "Xe nhún",
+  "for": ["hiphop"],
+  "paint": { "body": "#7b4fe0", "lower": "#5a34b8", "trim": "#ffd23f", "rim": "#ffd23f", "seat": "#efe4ff" },
+  "boot": "boombox",
+  "side": "stars"
+}

@@ -1,0 +1,7 @@
+{
+  "name": "Xe Giáng sinh",
+  "for": ["xmas"],
+  "paint": { "body": "#d62f36", "lower": "#a81f28", "trim": "#ffffff", "rim": "#ffffff", "seat": "#fff3e0" },
+  "boot": "tree",
+  "side": "garland"
+}

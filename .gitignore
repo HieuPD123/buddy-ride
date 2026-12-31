@@ -1,6 +1,4 @@
 node_modules/
 dist/
 *.log
-tools/listener/list.json
-tools/listener/*.jsonl
-tools/listener/ud*/
+garage/preview/

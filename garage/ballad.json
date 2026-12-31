@@ -1,0 +1,7 @@
+{
+  "name": "Xe hoa",
+  "for": ["ballad"],
+  "paint": { "body": "#b8c4ff", "lower": "#8f9de6", "trim": "#ffffff", "rim": "#ffd9e6", "seat": "#ffffff" },
+  "boot": "flowers",
+  "side": "love"
+}

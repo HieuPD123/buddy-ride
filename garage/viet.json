@@ -1,0 +1,7 @@
+{
+  "name": "Xe đèn lồng",
+  "for": ["viet"],
+  "paint": { "body": "#3f9d72", "lower": "#2c7a56", "trim": "#ffd23f", "rim": "#ffe9ad", "seat": "#d19a5c" },
+  "boot": "lantern",
+  "side": "lotus"
+}

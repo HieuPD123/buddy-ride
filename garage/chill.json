@@ -1,0 +1,7 @@
+{
+  "name": "Xe chậu cây",
+  "for": ["chill"],
+  "paint": { "body": "#fff0dc", "lower": "#a9c4dd", "trim": "#d98a94", "rim": "#ffffff", "seat": "#c98f6b" },
+  "boot": "plant",
+  "side": "cloud"
+}

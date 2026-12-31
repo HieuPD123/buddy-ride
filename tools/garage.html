@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8">
+<script src="../src/sprites.js"></script><script src="../src/garage.js"></script><script src="../src/car.js"></script><script src="../src/show.js"></script><script src="../src/rescue.js"></script><script src="../src/acts.js"></script><script src="../src/band.js"></script><script src="../src/showcase.js"></script><script>
+// four moments of one vehicle, twice as large: empty, driving, in the chorus, after the bump
+function picture(car, mood) {
+  const out = document.createElement('canvas'), z = 2, g = (out.width = Car.W * 2 * z, out.height = Car.H * 2 * z, out.getContext('2d'));
+  g.imageSmoothingEnabled = false; g.fillStyle = '#8795b3'; g.fillRect(0, 0, out.width, out.height);
+  [['dance', 0.5, true], ['dance', 2.3], ['chorus', 5], ['bump', 3.4]].forEach(([scene, at, empty], i) => {
+    const s = new Showcase(document.createElement('canvas')); s.play(mood, car, scene); if (empty) { s.band.buddy = () => {}; s.band.fx = []; }
+    for (let t = 0; t < at; t += 1 / 30) s.frame(1 / 30);
+    g.drawImage(s.band.g.canvas, (i % 2) * Car.W * z, (i >> 1) * Car.H * z, Car.W * z, Car.H * z);
+  });
+  return out.toDataURL('image/png');
+}
+</script>
